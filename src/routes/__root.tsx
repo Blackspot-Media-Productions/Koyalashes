@@ -82,8 +82,10 @@ export const Route = createRootRouteWithContext<KRouterContext>()({
     // The saved cart isn't needed to show the page: it fills in the cart icon when it arrives.
     void getCart().catch(() => null);
     await Promise.all([
-      context.queryClient.ensureQueryData(collectionsQueryOptions),
-      context.queryClient.ensureQueryData(storeFiltersQueryOptions),
+      // A copy saved on an earlier visit is used straight away; if it is out of date,
+      // a fresh one is fetched in the background.
+      context.queryClient.ensureQueryData({ ...collectionsQueryOptions, revalidateIfStale: true }),
+      context.queryClient.ensureQueryData({ ...storeFiltersQueryOptions, revalidateIfStale: true }),
       restoreSession(),
     ]);
   },

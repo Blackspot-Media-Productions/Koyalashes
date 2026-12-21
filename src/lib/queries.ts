@@ -4,21 +4,36 @@ import {
   getStoreFilters,
   searchProducts,
 } from "~/shopify/requests/product";
+import { env } from "./env";
+import { readPersisted, writePersisted } from "./persisted";
 import { getTimeFromMinutes } from "./utils";
 
 const THIRTY_MINUTES = getTimeFromMinutes(30);
 
-export const collectionsQueryOptions = queryOptions({
-  queryKey: ["collections"],
-  queryFn: () => getCollections(),
-  staleTime: THIRTY_MINUTES,
-});
+/**
+ * Query options for store-wide data that is also kept in the browser between
+ * visits. A saved copy is shown at once; once it is older than staleTime,
+ * React Query fetches a fresh copy in the background and saves that.
+ */
+function persistedQuery<T>(key: string, fetch: () => Promise<T>) {
+  const storageKey = `sa-cache-${key}`;
+  const saved = readPersisted<T>(storageKey, env.storeDomain);
+  return queryOptions({
+    queryKey: [key],
+    queryFn: async () => {
+      const data = await fetch();
+      writePersisted(storageKey, env.storeDomain, data);
+      return data;
+    },
+    initialData: saved?.data,
+    initialDataUpdatedAt: saved?.savedAt,
+    staleTime: THIRTY_MINUTES,
+  });
+}
 
-export const storeFiltersQueryOptions = queryOptions({
-  queryKey: ["store-filters"],
-  queryFn: getStoreFilters,
-  staleTime: THIRTY_MINUTES,
-});
+export const collectionsQueryOptions = persistedQuery("collections", () => getCollections());
+
+export const storeFiltersQueryOptions = persistedQuery("store-filters", getStoreFilters);
 
 /** Every product in one store category, newest first. */
 export const categoryProductsQueryOptions = (categoryId: string | undefined) =>
