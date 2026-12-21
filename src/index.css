@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 body {
-  background: #fff;
+  background: #f4f0ef;
   color: var(--foreground);
   font-weight: 400;
   font-family:
@@ -155,12 +155,17 @@ button {
   --font-dm-sans: "DM Sans";
   --color-primary: #bf9000;
   --color-near-black: #121212;
-  --color-muted: #76736c;
+  /* Darker than before so small grey text passes contrast on the beige background. */
+  --color-muted: #66635c;
   --color-off-white: #f2f2f2;
   --color-grey: #d9d9d9;
   --color-input: #dedcd5;
   --color-product-bg: #e7e9e8;
   --color-background: #f4f0ef;
+  --color-blush: #ead9cf;
+  --color-gold-light: #e9c46a;
+  /* Gold dark enough for small text on light backgrounds. */
+  --color-gold-dark: #8a6800;
 }
 
 .no-scrollbar {

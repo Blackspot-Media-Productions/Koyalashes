@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ContentPage as ContentPageData } from "~/lib/types";
-import PageHero from "./PageHero";
+import PageHeader from "./PageHeader";
 
 type Props = {
   page: ContentPageData;
@@ -17,9 +17,9 @@ export default function ContentPage({ page, fallbackTitle }: Props) {
 
   return (
     <div className="w-full bg-background">
-      <PageHero title={page?.title || fallbackTitle} />
+      <PageHeader title={page?.title || fallbackTitle} />
 
-      <section className="kl-container py-12 lg:py-16">
+      <section className="kl-container pb-16 lg:pb-24">
         {hasBody ? (
           <div
             className="shopify-content max-w-3xl mx-auto"

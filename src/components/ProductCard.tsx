@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { isSoldOut, imageFit, productBadge } from "~/lib/product";
+import { useStoreFilters } from "~/lib/queries";
 import type { Product } from "~/lib/types";
 import { formatPriceRange } from "~/lib/utils";
+import { categoryOfProduct } from "~/shopify/utils";
 import QuickAddButton from "./QuickAddButton";
 
 type Props = {
@@ -10,46 +13,73 @@ type Props = {
   collection?: string;
 };
 
+export function BadgeLabel({ label, tone }: { label: string; tone: "dark" | "gold" }) {
+  return (
+    <span
+      className={`text-[11px] tracking-[0.08em] uppercase px-2.5 py-1.5 ${
+        tone === "dark" ? "bg-near-black text-off-white" : "bg-primary text-near-black"
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
 export default function ProductCard({ product, collection }: Props) {
   const [error, setError] = useState("");
-  const soldOut = !product.variants.some((v) => v.availableForSale);
+  const { categories } = useStoreFilters();
+  const soldOut = isSoldOut(product);
+  const badge = productBadge(product);
   const image = product.images[0];
+  const fit = imageFit(image);
   const productCollection = collection ?? product.collections[0]?.slug;
+  const category = categoryOfProduct(categories, product);
+  const link = {
+    to: "/product/$slug" as const,
+    params: { slug: product.slug },
+    search: { collection: productCollection },
+  };
 
   return (
-    <div className="group flex flex-col">
-      <Link
-        to="/product/$slug"
-        params={{ slug: product.slug }}
-        search={{ collection: productCollection }}
-        className="block aspect-3/4 overflow-hidden bg-product-bg"
-      >
-        {image && (
-          <img
-            src={image.url}
-            alt={image.altText || product.title}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        )}
-      </Link>
-      <div className="flex items-start justify-between gap-3 bg-near-black p-3 sm:p-4">
-        <div className="flex flex-col gap-y-1.5 min-w-0">
-          <Link
-            to="/product/$slug"
-            params={{ slug: product.slug }}
-            search={{ collection: productCollection }}
-            className="group-hover:underline underline-offset-4"
-          >
-            <p className="text-sm sm:text-base text-off-white line-clamp-2">{product.title}</p>
-          </Link>
-          <span className="text-sm text-grey">
-            {soldOut ? "Sold out" : formatPriceRange(product.priceRange)}
+    <div className="group flex flex-col gap-3">
+      <div className="relative aspect-4/5 overflow-hidden bg-product-bg">
+        <Link {...link} tabIndex={-1} aria-hidden className="block w-full h-full">
+          {image && (
+            <img
+              src={image.url}
+              alt=""
+              loading="lazy"
+              className={`w-full h-full mix-blend-multiply transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none ${
+                fit === "contain" ? "object-contain" : "object-cover"
+              } ${soldOut ? "opacity-55" : ""}`}
+            />
+          )}
+        </Link>
+        {badge && (
+          <span className="absolute top-3 left-3 pointer-events-none">
+            <BadgeLabel {...badge} />
           </span>
-          {error && <span className="text-xs text-red-300">{error}</span>}
-        </div>
-        <QuickAddButton product={product} collection={productCollection} onError={setError} />
+        )}
+        <QuickAddButton
+          product={product}
+          collection={productCollection}
+          onError={setError}
+          className="absolute right-3 bottom-3"
+        />
       </div>
+
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link {...link} className="text-near-black hover:underline underline-offset-4">
+            <p className="text-sm sm:text-base line-clamp-2">{product.title}</p>
+          </Link>
+          {category && <p className="text-xs sm:text-sm text-muted mt-0.5">{category.label}</p>}
+        </div>
+        <p className={`text-sm sm:text-base font-medium whitespace-nowrap ${soldOut ? "text-muted" : "text-near-black"}`}>
+          {formatPriceRange(product.priceRange)}
+        </p>
+      </div>
+      {error && <p className="text-xs text-red-600 -mt-1">{error}</p>}
     </div>
   );
 }

@@ -10,7 +10,9 @@ import { useEffect } from "react";
 import Footer from "~/components/Footer";
 import Navbar from "~/components/Navbar";
 import NotFound from "~/components/NotFound";
+import SeoHead from "~/components/SeoHead";
 import Toast from "~/components/Toast";
+import { ANNOUNCEMENT } from "~/lib/config";
 import { collectionsQueryOptions, storeFiltersQueryOptions } from "~/lib/queries";
 import { errorMessage } from "~/lib/utils";
 import { restoreSession } from "~/shopify/requests/auth";
@@ -28,15 +30,25 @@ const RootLayout = () => {
   }, [pathname]);
 
   return (
-    <>
-      <Navbar />
-      <main>
-        <Outlet />
-      </main>
+    // Full-height column so short pages keep the footer at the bottom.
+    <div className="min-h-dvh flex flex-col bg-background">
+      <SeoHead />
+      {ANNOUNCEMENT && (
+        <p className="bg-near-black text-gold-light text-[11px] sm:text-xs tracking-[0.08em] uppercase text-center px-4 py-2.5">
+          {ANNOUNCEMENT}
+        </p>
+      )}
+      {/* The navbar is positioned within this wrapper, below the announcement bar. */}
+      <div className="relative flex-1 flex flex-col">
+        <Navbar />
+        <main className="flex-1">
+          <Outlet />
+        </main>
+      </div>
       <Footer />
       <Toast />
       {import.meta.env.DEV && <TanStackRouterDevtools />}
-    </>
+    </div>
   );
 };
 
@@ -44,7 +56,7 @@ const RootLayout = () => {
 function RootError({ error, reset }: ErrorComponentProps) {
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center gap-4 p-6 text-center bg-background">
-      <img src="/img/koyalashes-logo.svg" alt="Koyalashes" className="w-20 h-auto" />
+      <img src="/img/koyalashes-logo.svg" alt="Sharn Anastacia" className="w-20 h-auto" />
       <h1 className="font-dm-serif text-3xl text-near-black">We couldn't load the store</h1>
       <p className="text-muted max-w-md">{errorMessage(error)}</p>
       <button
@@ -77,7 +89,7 @@ export const Route = createRootRouteWithContext<KRouterContext>()({
     <div className="w-full h-dvh">
       <img
         src="/img/loading-screen.jpg"
-        alt="Loading Koyalashes"
+        alt="Loading Sharn Anastacia"
         className="w-full h-full object-cover bg-primary/20"
       />
     </div>

@@ -16,4 +16,9 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  server: {
+    // Allow the dev server to be reached through an ngrok HTTPS tunnel
+    // (needed to test Shopify customer sign-in locally). See README.
+    allowedHosts: [".ngrok-free.app", ".ngrok-free.dev", ".ngrok.app", ".ngrok.dev"],
+  },
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Carousel,
   CarouselContent,
@@ -25,7 +25,8 @@ export default function Slider<T>({ showDots = true, autoplay = false, ...props 
   const [current, setCurrent] = useState(0);
   const [count, setCount] = useState(0);
 
-  const plugin = useRef(
+  // Created once; useState (not a ref) so it can be read during render.
+  const [plugin] = useState(() =>
     Autoplay({
       delay: 5000,
       stopOnInteraction: true,
@@ -57,9 +58,9 @@ export default function Slider<T>({ showDots = true, autoplay = false, ...props 
       <Carousel
         setApi={setApi}
         opts={{ loop: autoplay, containScroll: "keepSnaps", ...props.carouselOpts }}
-        plugins={[plugin.current]}
-        onMouseEnter={plugin.current.stop}
-        onMouseLeave={plugin.current.reset}
+        plugins={[plugin]}
+        onMouseEnter={plugin.stop}
+        onMouseLeave={plugin.reset}
       >
         <CarouselContent className={props.ccClassName}>
           {props.data.map((item) => (

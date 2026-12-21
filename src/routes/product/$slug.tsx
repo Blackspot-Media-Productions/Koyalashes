@@ -3,6 +3,8 @@ import { z } from "zod";
 import Product from "~/app/Product";
 import NotFound from "~/components/NotFound";
 import RouteError from "~/components/RouteError";
+import { productHead, routeHead } from "~/lib/head";
+import { notFoundSeo } from "~/lib/seo";
 import { getProductBySlug } from "~/shopify/requests/product";
 
 const productSearchSchema = z.object({
@@ -16,6 +18,8 @@ export const Route = createFileRoute("/product/$slug")({
     if (!product) throw notFound();
     return product;
   },
+  head: ({ loaderData, params }) =>
+    loaderData ? productHead(loaderData) : routeHead(notFoundSeo(`/product/${params.slug}`)),
   component: Product,
   notFoundComponent: () => (
     <NotFound

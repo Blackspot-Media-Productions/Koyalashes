@@ -55,6 +55,8 @@ export type Collection = {
   id: string;
   slug: string;
   title: string;
+  /** Set on the store-wide collections list. */
+  hasProducts?: boolean;
   image: {
     url: string;
     altText: string | null;

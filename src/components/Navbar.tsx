@@ -1,7 +1,8 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import { ChevronDown, Menu, Search, ShoppingBag, User2, X } from "lucide-react";
+import { Menu, Search, ShoppingBag, User2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { BRAND_NAME } from "~/lib/config";
 import { useStoreFilters } from "~/lib/queries";
 import { signOut } from "~/shopify/requests/auth";
 import { showToast } from "~/store/toast.store";
@@ -11,30 +12,22 @@ import AuthModal from "./AuthModal";
 import CartDrawer from "./CartDrawer";
 import Drawer from "./ui/Drawer";
 
-function ProductsDropdown() {
+function DesktopLinks() {
   const { categories } = useStoreFilters();
-
+  const linkClassName = "py-2.5 hover:underline underline-offset-8 decoration-1";
   return (
-    <div className="relative group">
-      <div className="flex items-center gap-2.5 py-2.5 cursor-pointer">
-        <Link to="/products" search={{}}>
-          Products
+    <div className="hidden lg:flex items-center gap-x-8 text-[15px]">
+      {categories.map((category) => (
+        <Link key={category.slug} to="/products" search={{ productType: category.slug }} className={linkClassName}>
+          {category.label}
         </Link>
-        <ChevronDown size={20} />
-      </div>
-
-      <div className="hidden min-w-full w-max absolute bg-primary left-0 group-hover:flex group-focus-within:flex flex-col gap-y-2 px-3 py-2">
-        {categories.map((category) => (
-          <Link
-            key={category.slug}
-            to="/products"
-            search={{ productType: category.slug }}
-            className="font-dm-sans hover:underline underline-offset-4 text-near-black"
-          >
-            {category.label}
-          </Link>
-        ))}
-      </div>
+      ))}
+      <Link to="/products" search={{}} className={linkClassName}>
+        Shop all
+      </Link>
+      <Link to="/contact" className={linkClassName}>
+        Support
+      </Link>
     </div>
   );
 }
@@ -90,8 +83,8 @@ function AccountMenu({ onSignIn }: { onSignIn: () => void }) {
 
   if (!customer) {
     return (
-      <button type="button" onClick={onSignIn} aria-label="Sign in" className="pt-1">
-        <User2 size={24} className="text-off-white" />
+      <button type="button" onClick={onSignIn} aria-label="Sign in" className="p-2.5">
+        <User2 size={22} strokeWidth={1.6} />
       </button>
     );
   }
@@ -103,13 +96,13 @@ function AccountMenu({ onSignIn }: { onSignIn: () => void }) {
         onClick={() => setOpen((o) => !o)}
         aria-label="Account menu"
         aria-expanded={open}
-        className="pt-1"
+        className="p-2.5"
       >
-        <User2 size={24} className="text-off-white" />
+        <User2 size={22} strokeWidth={1.6} />
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-4 w-64 max-w-[calc(100vw-2rem)] flex flex-col gap-y-2 p-4 bg-white shadow-lg">
+        <div className="absolute right-0 mt-2 w-64 text-near-black max-w-[calc(100vw-2rem)] flex flex-col gap-y-2 p-4 bg-white shadow-lg">
           <div className="flex gap-x-3 border-b border-input pb-4">
             <span className="shrink-0 w-9 h-9 bg-grey rounded-full grid place-content-center">
               <User2 size={20} className="text-muted" />
@@ -212,69 +205,66 @@ export default function Navbar() {
     previousCount.current = cartCount;
   }, [cartCount]);
 
-  // Close the sign-in modal once the customer is logged in.
-  useEffect(() => {
-    if (customer) setShowAuthModal(false);
-  }, [customer]);
+  // Close the sign-in modal once the customer is signed in.
+  if (customer && showAuthModal) setShowAuthModal(false);
 
-  const cartButton = (
-    <button
-      type="button"
-      onClick={() => setShowCart(true)}
-      aria-label={`Open cart, ${cartCount} items`}
-      className="relative pt-1"
-    >
-      <ShoppingBag size={24} className="text-off-white" />
-      {cartCount > 0 && (
-        <span className="absolute -top-1 -right-2 min-w-5 h-5 px-1 rounded-full bg-primary text-near-black text-xs grid place-content-center">
-          {cartCount}
-        </span>
-      )}
-    </button>
-  );
+  // On the home page the navbar floats over the hero photo; elsewhere it is a solid bar.
+  const { pathname } = useLocation();
+  const overlay = pathname === "/";
 
   return (
     <>
-      <nav className="absolute z-999 top-0 left-1/2 -translate-x-1/2 kl-container grid grid-cols-3 items-center py-4 lg:py-9">
-        {/* Left: menu button on mobile, links on desktop */}
-        <div className="flex items-center gap-x-5 font-dm-serif text-off-white">
-          <button
-            type="button"
-            onClick={() => setShowMenu(true)}
-            aria-label="Open menu"
-            className="lg:hidden"
-          >
-            <Menu size={26} />
-          </button>
-          <div className="hidden lg:flex items-center gap-x-5">
-            <ProductsDropdown />
-            <Link to="/contact" className="py-2.5">
-              Support
-            </Link>
-            <button type="button" onClick={() => setShowCart(true)} className="py-2.5">
-              Cart{cartCount > 0 ? ` (${cartCount})` : ""}
+      <nav
+        className={
+          overlay
+            ? "absolute inset-x-0 top-0 z-999 text-off-white"
+            : "relative z-999 bg-background border-b border-input text-near-black"
+        }
+      >
+        <div className={`kl-container grid grid-cols-[1fr_auto_1fr] items-center ${overlay ? "py-3 lg:py-6" : "py-2.5 lg:py-3"}`}>
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => setShowMenu(true)}
+              aria-label="Open menu"
+              className="lg:hidden p-2.5 -ml-2.5"
+            >
+              <Menu size={24} strokeWidth={1.6} />
+            </button>
+            <DesktopLinks />
+          </div>
+
+          <Link to="/" className="justify-self-center" aria-label={`${BRAND_NAME} home`}>
+            <img
+              src="/img/koyalashes-logo.svg"
+              alt={BRAND_NAME}
+              width={102}
+              height={97}
+              className={overlay ? "w-14 sm:w-18 lg:w-22 h-auto" : "w-12 lg:w-16 h-auto"}
+            />
+          </Link>
+
+          <div className="flex items-center justify-end gap-x-1 sm:gap-x-2 -mr-2.5">
+            <button type="button" onClick={() => setShowSearch(true)} aria-label="Search" className="p-2.5">
+              <Search size={22} strokeWidth={1.6} />
+            </button>
+            <div className="hidden sm:block">
+              <AccountMenu onSignIn={() => setShowAuthModal(true)} />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCart(true)}
+              aria-label={`Open cart, ${cartCount} items`}
+              className="relative p-2.5"
+            >
+              <ShoppingBag size={22} strokeWidth={1.6} />
+              {cartCount > 0 && (
+                <span className="absolute top-0.5 right-0 min-w-4.5 h-4.5 px-1 rounded-full bg-primary text-near-black text-[11px] font-medium grid place-content-center">
+                  {cartCount}
+                </span>
+              )}
             </button>
           </div>
-        </div>
-
-        {/* Logo */}
-        <Link to="/" className="justify-self-center">
-          <img
-            src="/img/koyalashes-logo.svg"
-            alt="Koyalashes home"
-            width={102}
-            height={97}
-            className="w-16 h-auto sm:w-20 lg:w-25.5"
-          />
-        </Link>
-
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-x-4 sm:gap-x-6">
-          <button type="button" onClick={() => setShowSearch(true)} aria-label="Search" className="pt-1">
-            <Search size={24} className="text-off-white" />
-          </button>
-          <AccountMenu onSignIn={() => setShowAuthModal(true)} />
-          <div className="lg:hidden">{cartButton}</div>
         </div>
       </nav>
 

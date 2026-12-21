@@ -96,6 +96,11 @@ export const collectionsQuery = `
           url
           altText
         }
+        products(first: 1) {
+          nodes {
+            id
+          }
+        }
       }
     }
   }

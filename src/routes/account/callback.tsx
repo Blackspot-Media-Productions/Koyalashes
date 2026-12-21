@@ -1,12 +1,15 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import PageHero from "~/components/PageHero";
+import PageHeader from "~/components/PageHeader";
+import { routeHead } from "~/lib/head";
+import { staticPageSeo } from "~/lib/seo";
 import { errorMessage } from "~/lib/utils";
 import { finishSignIn, signIn } from "~/shopify/requests/auth";
 import { showToast } from "~/store/toast.store";
 
 export const Route = createFileRoute("/account/callback")({
+  head: () => routeHead(staticPageSeo("/account/callback")!),
   component: SignInCallback,
 });
 
@@ -30,8 +33,8 @@ function SignInCallback() {
 
   return (
     <div className="w-full bg-background">
-      <PageHero title={error ? "Sign-in didn't work" : "Signing you in"} />
-      <section className="kl-container py-16 flex flex-col items-center gap-6 text-center">
+      <PageHeader title={error ? "Sign-in didn't work" : "Signing you in"} />
+      <section className="kl-container pb-20 flex flex-col items-center gap-6 text-center">
         {error ? (
           <>
             <p className="text-muted max-w-md">{error}</p>

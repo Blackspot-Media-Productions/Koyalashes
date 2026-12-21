@@ -1,5 +1,14 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/seo.ts": {
+      "includeFiles": "dist/index.html",
+      "maxDuration": 10
+    }
+  },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/" }
+    { "source": "/robots.txt", "destination": "/api/seo?route=robots" },
+    { "source": "/sitemap.xml", "destination": "/api/seo?route=sitemap" },
+    { "source": "/((?!api/|assets/|img/).*)", "destination": "/api/seo?route=page&path=/$1" }
   ]
 }

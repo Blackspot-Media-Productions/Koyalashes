@@ -8,8 +8,8 @@
 import { env } from "~/lib/env";
 
 const SCOPE = "openid email customer-account-api:full";
-const SESSION_KEY = "koya-customer-session";
-const PENDING_KEY = "koya-customer-login";
+const SESSION_KEY = "sa-customer-session";
+const PENDING_KEY = "sa-customer-login";
 /** Refresh the access token this long before it expires. */
 const REFRESH_MARGIN_MS = 60_000;
 

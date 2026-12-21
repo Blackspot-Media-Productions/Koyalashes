@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import ContentPage from "~/components/ContentPage";
 import RouteError from "~/components/RouteError";
+import { routeHead } from "~/lib/head";
+import { contentPageSeo } from "~/lib/seo";
 import { getPage } from "~/shopify/requests/content";
 
 export const Route = createFileRoute("/contact")({
   loader: () => getPage("contact"),
+  head: ({ loaderData }) => routeHead(contentPageSeo("/contact", loaderData)),
   component: RouteComponent,
   errorComponent: RouteError,
 });

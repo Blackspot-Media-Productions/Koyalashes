@@ -90,7 +90,7 @@ export default function AuthModal({ closeModal }: Props) {
             <X size={20} className="text-near-black" />
           </button>
 
-          <p className="text-xs uppercase tracking-[0.2em] text-primary mb-2">Koyalashes account</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-primary mb-2">Sharn Anastacia account</p>
           <h2 id="auth-title" className="font-dm-serif text-3xl text-near-black">
             Sign in or create an account
           </h2>

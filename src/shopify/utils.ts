@@ -14,6 +14,7 @@ export function toCollection(collection: SCollectionNode): Collection {
     slug: collection.handle,
     title: collection.title,
     image: collection.image,
+    ...(collection.products ? { hasProducts: collection.products.nodes.length > 0 } : {}),
   };
 }
 

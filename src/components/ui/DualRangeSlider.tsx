@@ -15,14 +15,13 @@ export default function DualRangeSlider(props: DualRangeSliderProps) {
 
   const trackRef = useRef<HTMLDivElement>(null);
 
-  // 1. Sync internal state if parent props change externally
-  useEffect(() => {
+  // 1. Follow the parent when its values change (adjusted during render, not in an effect)
+  const [synced, setSynced] = useState({ min: props.initialMin, max: props.initialMax });
+  if (synced.min !== props.initialMin || synced.max !== props.initialMax) {
+    setSynced({ min: props.initialMin, max: props.initialMax });
     setMinVal(props.initialMin);
-  }, [props.initialMin]);
-
-  useEffect(() => {
     setMaxVal(props.initialMax);
-  }, [props.initialMax]);
+  }
 
   // 2. Visually sync track background fill width & position safely (No loop risk)
   useEffect(() => {

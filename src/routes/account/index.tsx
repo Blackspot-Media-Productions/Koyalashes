@@ -4,7 +4,9 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { ExternalLink, KeyRound, Loader2, LogOut, Mail, Package } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import Button from "~/components/Button";
-import PageHero from "~/components/PageHero";
+import PageHeader from "~/components/PageHeader";
+import { routeHead } from "~/lib/head";
+import { staticPageSeo } from "~/lib/seo";
 import TextField from "~/components/ui/TextField";
 import { errorMessage, formatMoney } from "~/lib/utils";
 import { fetchOrders, updateCustomerName } from "~/shopify/customer-account/api";
@@ -13,6 +15,7 @@ import { customerAtom } from "~/store/auth.store";
 import { showToast } from "~/store/toast.store";
 
 export const Route = createFileRoute("/account/")({
+  head: () => routeHead(staticPageSeo("/account")!),
   component: AccountPage,
 });
 
@@ -36,7 +39,7 @@ function SignedOut() {
   const [redirecting, setRedirecting] = useState(false);
 
   return (
-    <section className="kl-container py-16 flex flex-col items-center gap-5 text-center">
+    <section className="kl-container pb-20 flex flex-col items-center gap-5 text-center">
       <p className="text-muted max-w-md">
         {isCustomerAccountsEnabled
           ? "Sign in to see your orders and manage your details."
@@ -184,12 +187,12 @@ function AccountPage() {
 
   return (
     <div className="w-full bg-background">
-      <PageHero title={customer ? `Hi, ${customer.firstName || customer.displayName}` : "My account"} />
+      <PageHeader eyebrow="My account" title={customer ? `Hi, ${customer.firstName || customer.displayName}` : "My account"} />
 
       {!customer ? (
         <SignedOut />
       ) : (
-        <div className="kl-container py-10 lg:py-14 grid lg:grid-cols-[1fr_1.4fr] gap-6 items-start">
+        <div className="kl-container pb-16 lg:pb-24 grid lg:grid-cols-[1fr_1.4fr] gap-6 items-start">
           <div className="flex flex-col gap-6">
             <Card title="Your details" icon={<Mail size={17} className="text-primary" />}>
               <ProfileForm />
@@ -197,7 +200,7 @@ function AccountPage() {
 
             <Card title="Sign-in & security" icon={<KeyRound size={17} className="text-primary" />}>
               <p className="text-sm text-near-black leading-relaxed">
-                Koyalashes uses passwordless sign-in. Each time you sign in, we email a one-time code to{" "}
+                Sharn Anastacia uses passwordless sign-in. Each time you sign in, we email a one-time code to{" "}
                 <span className="font-medium">{customer.email}</span>, so there's no password to remember,
                 reset or change.
               </p>

@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import Collections from "~/app/Products";
 import { SORT_OPTIONS } from "~/lib/config";
+import { routeHead } from "~/lib/head";
+import { productsPageSeo } from "~/lib/seo";
 
 const productsSearchSchema = z.object({
   /** Category slugs, comma-separated. Empty means all categories. */
@@ -23,5 +25,6 @@ export type ProductsSearch = z.infer<typeof productsSearchSchema>;
 
 export const Route = createFileRoute("/products")({
   validateSearch: (search) => productsSearchSchema.parse(search),
+  head: ({ match }) => routeHead(productsPageSeo(match.search.productType)),
   component: Collections,
 });

@@ -10,6 +10,8 @@ export type SCollectionNode = {
   handle: string;
   title: string;
   image: { url: string; altText: string | null } | null;
+  /** Only requested by the collections list. */
+  products?: { nodes: { id: string }[] };
 };
 
 export type SProductNode = {

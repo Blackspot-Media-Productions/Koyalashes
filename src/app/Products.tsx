@@ -1,8 +1,8 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { Minus, Plus, PoundSterling, Search, SlidersHorizontal, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import CollectionProducts from "~/components/collection-sections/Products";
-import PageHero from "~/components/PageHero";
+import PageHeader from "~/components/PageHeader";
 import Drawer from "~/components/ui/Drawer";
 import DualRangeSlider from "~/components/ui/DualRangeSlider";
 import TextField from "~/components/ui/TextField";
@@ -104,10 +104,16 @@ export default function Collections() {
   );
 
   // Price and text inputs update locally at once and reach the URL after a pause.
+  // When the URL changes from outside (back button, "Clear filters"), the
+  // inputs follow it. Adjusting state during render avoids an extra effect pass.
   const [price, setPrice] = useState(urlPrice);
   const [text, setText] = useState(search.q ?? "");
-  useEffect(() => setPrice(urlPrice), [urlPrice]);
-  useEffect(() => setText(search.q ?? ""), [search.q]);
+  const [synced, setSynced] = useState({ urlPrice, q: search.q });
+  if (synced.urlPrice !== urlPrice || synced.q !== search.q) {
+    setSynced({ urlPrice, q: search.q });
+    if (synced.urlPrice !== urlPrice) setPrice(urlPrice);
+    if (synced.q !== search.q) setText(search.q ?? "");
+  }
 
   const commitPrice = useMemo(
     () =>
@@ -250,9 +256,16 @@ export default function Collections() {
 
   return (
     <div className="w-full bg-background">
-      <PageHero title="Explore our Collection" className="h-72 sm:h-96 lg:h-112" />
+      <PageHeader
+        eyebrow="Shop"
+        title={
+          selectedCategories.length === 1
+            ? (categories.find((c) => c.slug === selectedCategories[0])?.label ?? "Shop all")
+            : "Shop all"
+        }
+      />
 
-      <section className="flex">
+      <section className="flex border-t border-grey">
         {isDesktop ? (
           <aside className="w-[22%] shrink-0 border-r border-grey">{filterPanel}</aside>
         ) : (
