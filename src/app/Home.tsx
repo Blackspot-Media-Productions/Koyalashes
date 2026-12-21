@@ -105,6 +105,13 @@ function HeroSection() {
   );
 }
 
+/** Card width for the collections slider, so 1–3 cards fill the row exactly. */
+function collectionCardWidth(count: number) {
+  if (count === 1) return "basis-full";
+  if (count === 2) return "basis-[85%] sm:basis-1/2";
+  return "basis-[85%] sm:basis-1/2 lg:basis-1/3";
+}
+
 function ExploreSection() {
   const collections = useCollections();
   const { categories } = useStoreFilters();
@@ -138,7 +145,16 @@ function ExploreSection() {
           data={categoryCollections}
           itemKey={(collection) => collection.id}
           showDots={false}
-          ciClassName="basis-[85%] sm:basis-1/2 lg:basis-1/3"
+          // Up to 3 collections share the full width on desktop and don't slide;
+          // 4 or more show 3 at a time and slide. Phones always slide.
+          ciClassName={collectionCardWidth(categoryCollections.length)}
+          carouselOpts={{
+            // Embla applies matching breakpoints in order, so the larger one goes last.
+            breakpoints: {
+              "(min-width: 640px)": { active: categoryCollections.length > 2 },
+              "(min-width: 1024px)": { active: categoryCollections.length > 3 },
+            },
+          }}
           render={(collection) => (
             <div className="relative w-full h-105 sm:h-120 lg:h-150">
               {collection.image && (
