@@ -3,9 +3,9 @@ import { DEFAULT_CURRENCY } from "./config";
 import type { Money } from "./types";
 
 export const KEYS = {
-  CUSTOMER_TOKEN_COOKIE: "customer_token",
   CART_ID: "shopify-cart-id",
-  /** No longer written; kept so logout can clear it for returning visitors. */
+  /** No longer written; kept so old cookies can be cleared for returning visitors. */
+  LEGACY_CUSTOMER_TOKEN: "customer_token",
   LEGACY_CHECKOUT_URL: "shopify-checkout-url",
 };
 

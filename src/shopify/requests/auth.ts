@@ -1,115 +1,63 @@
 import { getDefaultStore } from "jotai";
-import { shopifyRequest } from "~/lib/shopify-client";
 import type { Customer } from "~/lib/types";
-import { deleteCookie, getCookie, KEYS, saveCookie } from "~/lib/utils";
+import { deleteCookie, KEYS } from "~/lib/utils";
 import { customerAtom } from "~/store/auth.store";
 import {
-  createAccessTokenMutation,
-  fetchCustomerQuery,
-  logoutCustomerMutation,
-  signupMutation,
-} from "../queries/auth.query";
-import type { SCustomerAccessToken, SCustomerUserError } from "../types";
+  completeLogin,
+  endShopifySession,
+  getAccessToken,
+  hasSession,
+  isCustomerAccountsEnabled,
+  startLogin,
+} from "../customer-account/auth";
+import { fetchCustomerProfile } from "../customer-account/api";
 import { clearCart, linkCartToCustomer } from "./cart";
 
-export type CustomerInput = {
-  acceptsMarketing: boolean;
-  email: string;
-  firstName: string;
-  lastName: string;
-  password: string;
-};
+export { isCustomerAccountsEnabled, startLogin as signIn };
 
-export class AuthError extends Error {
-  name = "AuthError";
+function setCustomer(customer: Customer | null) {
+  getDefaultStore().set(customerAtom, customer);
 }
 
-const FRIENDLY_MESSAGES: Record<string, string> = {
-  UNIDENTIFIED_CUSTOMER: "Incorrect email or password.",
-  TAKEN: "An account with this email already exists. Try signing in instead.",
-};
-
-function throwUserErrors(errors: SCustomerUserError[]) {
-  const [first] = errors;
-  if (first) {
-    throw new AuthError((first.code && FRIENDLY_MESSAGES[first.code]) || first.message);
-  }
+/** Loads the signed-in customer into the store (or null when signed out). */
+export async function loadCustomer(): Promise<Customer> {
+  const customer = await fetchCustomerProfile();
+  setCustomer(customer);
+  return customer;
 }
 
-/** Fetches the customer for a token and stores it. Returns null for an invalid token. */
-export async function fetchCustomer(accessToken: string): Promise<Customer | null> {
-  const data = await shopifyRequest<{ customer: Customer | null }>(fetchCustomerQuery, {
-    customerAccessToken: accessToken,
-  });
-  getDefaultStore().set(customerAtom, data.customer);
-  return data.customer;
-}
-
-/**
- * Logs a customer in: creates an access token, saves it as a cookie, links any
- * saved cart to the customer, and loads their profile.
- */
-export async function loginCustomer(input: { email: string; password: string }) {
-  const data = await shopifyRequest<{
-    customerAccessTokenCreate: {
-      customerAccessToken: SCustomerAccessToken | null;
-      customerUserErrors: SCustomerUserError[];
-    };
-  }>(createAccessTokenMutation, { input });
-
-  const { customerAccessToken, customerUserErrors } = data.customerAccessTokenCreate;
-  throwUserErrors(customerUserErrors);
-  if (!customerAccessToken) throw new AuthError("Incorrect email or password.");
-
-  saveCookie({
-    key: KEYS.CUSTOMER_TOKEN_COOKIE,
-    value: customerAccessToken.accessToken,
-    options: { expires: new Date(customerAccessToken.expiresAt) },
-  });
-
-  // Linking the cart is a convenience; a failure must not block login.
-  await linkCartToCustomer(customerAccessToken.accessToken).catch(() => null);
-
-  return fetchCustomer(customerAccessToken.accessToken);
-}
-
-/** Creates a customer account, then logs the new customer in. */
-export async function createCustomer(input: CustomerInput) {
-  const data = await shopifyRequest<{
-    customerCreate: { customerUserErrors: SCustomerUserError[] };
-  }>(signupMutation, { input });
-
-  throwUserErrors(data.customerCreate.customerUserErrors);
-  return loginCustomer({ email: input.email, password: input.password });
-}
-
-/** Restores the logged-in customer from the token cookie after a page load. */
+/** Restores the signed-in customer after a page load. Never throws. */
 export async function restoreSession() {
-  const accessToken = getCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
-  if (!accessToken) return null;
+  // Sessions from the old password-based login can't be reused.
+  deleteCookie(KEYS.LEGACY_CUSTOMER_TOKEN);
 
+  if (!isCustomerAccountsEnabled || !hasSession()) return null;
   try {
-    const customer = await fetchCustomer(accessToken);
-    if (!customer) deleteCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
-    return customer;
+    return await loadCustomer();
   } catch {
-    // Network trouble: keep the cookie and try again on the next page load.
     return null;
   }
 }
 
-/** Logs out locally in every case, and revokes the token on Shopify when possible. */
-export async function logoutCustomer() {
-  const accessToken = getCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
+/**
+ * Finishes sign-in on the callback page: stores the tokens, loads the customer
+ * and links their cart. Returns the path the customer started from.
+ */
+export async function finishSignIn(search: URLSearchParams) {
+  const returnTo = await completeLogin(search);
+  const customer = await loadCustomer();
 
-  if (accessToken) {
-    await shopifyRequest(logoutCustomerMutation, {
-      customerAccessToken: accessToken,
-    }).catch(() => null);
-  }
+  // Linking the cart lets checkout use the customer's account. Best effort.
+  const accessToken = await getAccessToken();
+  if (accessToken) await linkCartToCustomer(accessToken).catch(() => null);
 
-  getDefaultStore().set(customerAtom, null);
+  return { returnTo, customer };
+}
+
+/** Signs out locally (clears the customer and cart), then ends the Shopify session. */
+export async function signOut() {
+  setCustomer(null);
   clearCart();
-  deleteCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
   deleteCookie(KEYS.LEGACY_CHECKOUT_URL);
+  await endShopifySession();
 }

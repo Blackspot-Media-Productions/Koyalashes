@@ -3,7 +3,8 @@ import { useAtomValue } from "jotai";
 import { ChevronDown, Menu, Search, ShoppingBag, User2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useStoreFilters } from "~/lib/queries";
-import { logoutCustomer } from "~/shopify/requests/auth";
+import { signOut } from "~/shopify/requests/auth";
+import { showToast } from "~/store/toast.store";
 import { customerAtom } from "~/store/auth.store";
 import { cartAtom } from "~/store/cart.store";
 import AuthModal from "./AuthModal";
@@ -114,25 +115,31 @@ function AccountMenu({ onSignIn }: { onSignIn: () => void }) {
               <User2 size={20} className="text-muted" />
             </span>
             <div className="min-w-0">
-              <p className="truncate">
-                {customer.firstName} {customer.lastName}
-              </p>
+              <p className="truncate">{customer.displayName}</p>
               <span className="text-sm text-muted block truncate">{customer.email}</span>
             </div>
           </div>
 
+          <Link
+            to="/account"
+            onClick={() => setOpen(false)}
+            className="rounded text-sm text-near-black hover:bg-input py-1.5 px-3"
+          >
+            My account &amp; orders
+          </Link>
           <button
             type="button"
             disabled={loggingOut}
             onClick={async () => {
               setLoggingOut(true);
-              await logoutCustomer();
+              await signOut();
+              showToast("You’ve been signed out.");
               setLoggingOut(false);
               setOpen(false);
             }}
-            className="rounded text-red-500 text-sm text-left hover:bg-red-100 py-1 px-3"
+            className="rounded text-red-500 text-sm text-left hover:bg-red-100 py-1.5 px-3"
           >
-            {loggingOut ? "Logging out…" : "Log out"}
+            {loggingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>
       )}
@@ -175,6 +182,9 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
           <Link to="/contact" onClick={onClose} className={linkClassName}>
             Support
           </Link>
+          <Link to="/account" onClick={onClose} className={linkClassName}>
+            My account
+          </Link>
         </nav>
       </div>
     </Drawer>
@@ -193,6 +203,7 @@ export default function Navbar() {
 
   const closeCart = useCallback(() => setShowCart(false), []);
   const closeMenu = useCallback(() => setShowMenu(false), []);
+  const closeAuthModal = useCallback(() => setShowAuthModal(false), []);
 
   // Open the cart when something is added (not on the first load).
   const previousCount = useRef(cartCount);
@@ -268,7 +279,7 @@ export default function Navbar() {
       </nav>
 
       {showSearch && <SearchBar onClose={() => setShowSearch(false)} />}
-      {!customer && showAuthModal && <AuthModal closeModal={() => setShowAuthModal(false)} />}
+      {!customer && showAuthModal && <AuthModal closeModal={closeAuthModal} />}
       <MobileMenu open={showMenu} onClose={closeMenu} />
       <CartDrawer open={showCart} onClose={closeCart} />
     </>

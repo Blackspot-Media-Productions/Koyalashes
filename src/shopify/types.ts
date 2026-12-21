@@ -4,7 +4,6 @@ import type { Money, SelectedOption } from "~/lib/types";
 export type SPageInfo = { hasNextPage: boolean; endCursor: string | null };
 
 export type SUserError = { field: string[] | null; message: string };
-export type SCustomerUserError = SUserError & { code: string | null };
 
 export type SCollectionNode = {
   id: string;
@@ -77,7 +76,3 @@ export type SCartNode = {
 /** Payload shape shared by every cart mutation. */
 export type SCartPayload = { cart: SCartNode | null; userErrors: SUserError[] };
 
-export type SCustomerAccessToken = {
-  accessToken: string;
-  expiresAt: string;
-};

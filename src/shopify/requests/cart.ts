@@ -14,6 +14,7 @@ import {
 } from "../queries/cart.query";
 import type { SCartNode, SCartPayload } from "../types";
 import { toCart } from "../utils";
+import { getAccessToken } from "../customer-account/auth";
 
 export class CartError extends Error {
   name = "CartError";
@@ -51,14 +52,15 @@ export async function getCart(): Promise<Cart | null> {
 }
 
 async function createCart(variantId: string, quantity: number) {
-  const customerAccessToken = getCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
   const data = await shopifyRequest<{ cartCreate: SCartPayload }>(createCartMutation, {
-    input: {
-      lines: [{ merchandiseId: variantId, quantity }],
-      ...(customerAccessToken ? { buyerIdentity: { customerAccessToken } } : {}),
-    },
+    input: { lines: [{ merchandiseId: variantId, quantity }] },
   });
-  return handlePayload(data.cartCreate);
+  const cart = handlePayload(data.cartCreate);
+
+  // Link new carts to a signed-in customer. Best effort: never block adding to cart.
+  const accessToken = await getAccessToken().catch(() => null);
+  if (accessToken) return (await linkCartToCustomer(accessToken).catch(() => null)) ?? cart;
+  return cart;
 }
 
 export async function addToCart(variantId: string, quantity = 1) {

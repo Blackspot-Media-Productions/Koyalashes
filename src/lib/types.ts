@@ -66,7 +66,18 @@ export type Customer = {
   email: string;
   firstName: string;
   lastName: string;
-  phone: string | null;
+  displayName: string;
+};
+
+export type CustomerOrder = {
+  id: string;
+  name: string;
+  processedAt: string;
+  financialStatus: string | null;
+  fulfillmentStatus: string;
+  statusPageUrl: string;
+  totalPrice: Money;
+  items: { title: string; quantity: number }[];
 };
 
 export type CartLine = {

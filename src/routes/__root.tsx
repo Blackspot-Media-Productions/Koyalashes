@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import Footer from "~/components/Footer";
 import Navbar from "~/components/Navbar";
 import NotFound from "~/components/NotFound";
+import Toast from "~/components/Toast";
 import { collectionsQueryOptions, storeFiltersQueryOptions } from "~/lib/queries";
 import { errorMessage } from "~/lib/utils";
 import { restoreSession } from "~/shopify/requests/auth";
@@ -33,6 +34,7 @@ const RootLayout = () => {
         <Outlet />
       </main>
       <Footer />
+      <Toast />
       {import.meta.env.DEV && <TanStackRouterDevtools />}
     </>
   );
