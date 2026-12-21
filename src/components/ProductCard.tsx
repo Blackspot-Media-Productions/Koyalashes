@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { isSoldOut, imageFit, productBadge } from "~/lib/product";
+import { imageFit, isSoldOut, productBadge, responsiveImage } from "~/lib/product";
 import { useStoreFilters } from "~/lib/queries";
 import type { Product } from "~/lib/types";
 import { formatPriceRange } from "~/lib/utils";
@@ -46,7 +46,7 @@ export default function ProductCard({ product, collection }: Props) {
         <Link {...link} tabIndex={-1} aria-hidden className="block w-full h-full">
           {image && (
             <img
-              src={image.url}
+              {...responsiveImage(image.url, "(min-width: 1024px) 25vw, 50vw", 800)}
               alt=""
               loading="lazy"
               className={`w-full h-full mix-blend-multiply transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none ${

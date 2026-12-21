@@ -5,7 +5,14 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import ProductCard, { BadgeLabel } from "~/components/ProductCard";
 import { PromiseRow } from "~/components/StorePromises";
 import { FEATURED_COLLECTION } from "~/lib/config";
-import { imageFit, isColourOption, productBadge, swatchColor } from "~/lib/product";
+import {
+  imageFit,
+  isColourOption,
+  productBadge,
+  responsiveImage,
+  sizedImage,
+  swatchColor,
+} from "~/lib/product";
 import { useStoreFilters } from "~/lib/queries";
 import type { Product, ProductVariant, SelectedOption } from "~/lib/types";
 import { errorMessage, formatMoney, getTimeFromMinutes } from "~/lib/utils";
@@ -244,7 +251,7 @@ function ProductView({ product }: { product: Product }) {
                     }`}
                   >
                     <img
-                      src={image.url}
+                      src={sizedImage(image.url, 200)}
                       alt=""
                       className={`w-full h-full mix-blend-multiply ${imageFit(image) === "contain" ? "object-contain" : "object-cover"}`}
                     />
@@ -255,7 +262,7 @@ function ProductView({ product }: { product: Product }) {
             <div className="relative flex-1 aspect-4/5 bg-product-bg overflow-hidden">
               {mainImage && (
                 <img
-                  src={mainImage.url}
+                  {...responsiveImage(mainImage.url, "(min-width: 1024px) 50vw, 100vw")}
                   alt={mainImage.altText || product.title}
                   className={`w-full h-full mix-blend-multiply ${imageFit(mainImage) === "contain" ? "object-contain" : "object-cover"}`}
                 />

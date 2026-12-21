@@ -59,3 +59,31 @@ export function swatchColor(value: string) {
 export function isColourOption(name: string) {
   return /^colou?r$/i.test(name.trim());
 }
+
+const IMAGE_WIDTHS = [200, 400, 600, 800, 1200, 1600];
+
+/** A Shopify CDN image resized to `width` pixels wide. Other images are left as they are. */
+export function sizedImage(url: string, width: number) {
+  try {
+    const parsed = new URL(url);
+    if (!parsed.hostname.endsWith("cdn.shopify.com") && !parsed.pathname.includes("/cdn/shop/")) return url;
+    parsed.searchParams.set("width", String(width));
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * src, srcSet and sizes for a responsive Shopify image, so the browser downloads
+ * a copy close to the size it is shown at. `maxWidth` caps the largest copy.
+ */
+export function responsiveImage(url: string, sizes: string, maxWidth = 1600) {
+  const widths = IMAGE_WIDTHS.filter((w) => w <= maxWidth);
+  if (sizedImage(url, 1) === url) return { src: url };
+  return {
+    src: sizedImage(url, widths.at(-1)!),
+    srcSet: widths.map((w) => `${sizedImage(url, w)} ${w}w`).join(", "),
+    sizes,
+  };
+}

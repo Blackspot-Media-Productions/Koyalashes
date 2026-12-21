@@ -8,6 +8,7 @@ import {
   setDiscountCodes,
   updateCartQuantity,
 } from "~/shopify/requests/cart";
+import { sizedImage } from "~/lib/product";
 import { cartAtom } from "~/store/cart.store";
 import Button from "./Button";
 import Drawer from "./ui/Drawer";
@@ -100,7 +101,7 @@ export default function CartDrawer({ open, onClose }: Props) {
               <div key={item.id} className="w-full py-6 border-b border-input flex gap-x-4">
                 {item.merchandise.image && (
                   <img
-                    src={item.merchandise.image.url}
+                    src={sizedImage(item.merchandise.image.url, 240)}
                     alt={item.merchandise.image.altText || item.merchandise.product.title}
                     className="w-20 h-26 sm:w-26 sm:h-33 object-cover shrink-0"
                   />

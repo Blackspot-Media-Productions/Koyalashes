@@ -207,3 +207,12 @@ button {
 .shopify-content a {
   @apply text-primary underline underline-offset-4;
 }
+
+@keyframes nav-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+@keyframes nav-progress-show {
+  to { opacity: 1; }
+}

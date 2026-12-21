@@ -24,7 +24,8 @@ import {
   type Seo,
 } from "../src/lib/seo.js";
 
-const STOREFRONT_TIMEOUT_MS = 3500;
+// Past this, the page is sent with default tags rather than keeping the visitor waiting.
+const STOREFRONT_TIMEOUT_MS = 1500;
 const CONTENT_PAGES = new Set(["/about", "/faqs", "/contact"]);
 const POLICY_PAGES = ["/privacy-policy", "/terms", "/refund-policy"];
 
@@ -232,7 +233,8 @@ export async function sitemapXml(origin: string) {
 
 // ---------- handler ----------
 
-const CACHE_OK = "public, max-age=0, s-maxage=300, stale-while-revalidate=86400";
+// Fresh for an hour; after that the cached copy is still served instantly while Vercel refreshes it.
+const CACHE_OK = "public, max-age=0, s-maxage=3600, stale-while-revalidate=604800";
 const CACHE_MISSING = "public, max-age=0, s-maxage=60";
 
 export async function GET(request: Request): Promise<Response> {

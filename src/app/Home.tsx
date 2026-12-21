@@ -9,7 +9,7 @@ import {
   FEATURED_COLLECTION,
   SOCIAL_LINKS,
 } from "~/lib/config";
-import { isSoldOut } from "~/lib/product";
+import { isSoldOut, responsiveImage, sizedImage } from "~/lib/product";
 import { useCollections, useStoreFilters } from "~/lib/queries";
 import type { Product, StoreCategory } from "~/lib/types";
 import { formatPriceRange, getTimeFromMinutes } from "~/lib/utils";
@@ -196,7 +196,12 @@ function SpotlightSection() {
     <section className="kl-container pt-14 lg:pt-20 pb-6">
       <div className="flex flex-col md:flex-row bg-near-black text-off-white">
         <div className="relative md:flex-1 h-80 sm:h-110 md:h-auto md:min-h-140 overflow-hidden">
-          <img src={product.images[0].url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          <img
+            {...responsiveImage(product.images[0].url, "(min-width: 768px) 45vw, 100vw", 1200)}
+            alt=""
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
         </div>
         <div className="md:flex-1 p-6 sm:p-10 lg:p-16 flex flex-col justify-center gap-5">
           <p className="text-xs tracking-[0.2em] uppercase text-gold-light">The spotlight</p>
@@ -271,7 +276,7 @@ function InstagramSection() {
       <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" className="grid grid-cols-3 lg:grid-cols-6 gap-2 lg:gap-2.5">
         {images.map((image) => (
           <span key={image.id} className="aspect-square overflow-hidden bg-product-bg">
-            <img src={image.url} alt="" loading="lazy" className="w-full h-full object-cover" />
+            <img src={sizedImage(image.url, 400)} alt="" loading="lazy" className="w-full h-full object-cover" />
           </span>
         ))}
       </a>

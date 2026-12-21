@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { useEffect } from "react";
 import Footer from "~/components/Footer";
+import NavigationProgress from "~/components/NavigationProgress";
 import Navbar from "~/components/Navbar";
 import NotFound from "~/components/NotFound";
 import SeoHead from "~/components/SeoHead";
@@ -33,6 +34,7 @@ const RootLayout = () => {
     // Full-height column so short pages keep the footer at the bottom.
     <div className="min-h-dvh flex flex-col bg-background">
       <SeoHead />
+      <NavigationProgress />
       {ANNOUNCEMENT && (
         <p className="bg-near-black text-gold-light text-[11px] sm:text-xs tracking-[0.08em] uppercase text-center px-4 py-2.5">
           {ANNOUNCEMENT}
@@ -74,12 +76,14 @@ function RootError({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<KRouterContext>()({
-  // Store-wide data, the saved cart and the logged-in customer load once per visit.
+  // Store-wide data and the signed-in customer load once per visit, before the first page.
+  // restoreSession makes no request for visitors who aren't signed in.
   loader: async ({ context }) => {
+    // The saved cart isn't needed to show the page: it fills in the cart icon when it arrives.
+    void getCart().catch(() => null);
     await Promise.all([
       context.queryClient.ensureQueryData(collectionsQueryOptions),
       context.queryClient.ensureQueryData(storeFiltersQueryOptions),
-      getCart().catch(() => null),
       restoreSession(),
     ]);
   },

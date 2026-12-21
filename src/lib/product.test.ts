@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { imageFit, isColourOption, productBadge, swatchColor } from "./product";
+import { imageFit, isColourOption, productBadge, swatchColor, responsiveImage, sizedImage } from "./product";
 
 const variant = (availableForSale: boolean) => ({ availableForSale }) as never;
 const base = {
@@ -43,5 +43,27 @@ describe("swatchColor", () => {
     expect(isColourOption("Color")).toBe(true);
     expect(isColourOption("Colour")).toBe(true);
     expect(isColourOption("Length")).toBe(false);
+  });
+});
+
+describe("responsive images", () => {
+  const shopify = "https://cdn.shopify.com/s/files/1/0/files/wig.jpg?v=123";
+
+  it("adds a width to Shopify images and keeps the version", () => {
+    const url = new URL(sizedImage(shopify, 400));
+    expect(url.searchParams.get("width")).toBe("400");
+    expect(url.searchParams.get("v")).toBe("123");
+  });
+
+  it("leaves other images alone", () => {
+    expect(sizedImage("/img/hero-image.jpg", 400)).toBe("/img/hero-image.jpg");
+    expect(responsiveImage("/img/hero-image.jpg", "100vw")).toEqual({ src: "/img/hero-image.jpg" });
+  });
+
+  it("offers copies up to the largest width asked for", () => {
+    const image = responsiveImage(shopify, "50vw", 800);
+    expect(image.srcSet?.split(", ")).toHaveLength(4);
+    expect(image.src).toContain("width=800");
+    expect(image.sizes).toBe("50vw");
   });
 });
