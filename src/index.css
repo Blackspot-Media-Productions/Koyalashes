@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -29,12 +28,10 @@ button {
 }
 
 .kl-container {
-  @apply max-w-360 w-full mx-auto px-16 2xl:px-0;
+  @apply max-w-360 w-full mx-auto px-5 sm:px-8 lg:px-16 2xl:px-0;
 }
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: "Geist Variable", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -151,9 +148,6 @@ button {
   body {
     @apply bg-background text-foreground;
   }
-  html {
-    @apply font-sans;
-  }
 }
 
 @theme {
@@ -166,6 +160,45 @@ button {
   --color-grey: #d9d9d9;
   --color-input: #dedcd5;
   --color-product-bg: #e7e9e8;
+  --color-background: #f4f0ef;
 }
 
-.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* HTML written in Shopify admin (pages and policies) */
+.shopify-content {
+  @apply text-near-black leading-relaxed;
+}
+.shopify-content h1,
+.shopify-content h2,
+.shopify-content h3 {
+  @apply font-dm-serif mt-8 mb-3;
+}
+.shopify-content h1 {
+  @apply text-3xl;
+}
+.shopify-content h2 {
+  @apply text-2xl;
+}
+.shopify-content h3 {
+  @apply text-xl;
+}
+.shopify-content p,
+.shopify-content ul,
+.shopify-content ol {
+  @apply mb-4;
+}
+.shopify-content ul {
+  @apply list-disc pl-6;
+}
+.shopify-content ol {
+  @apply list-decimal pl-6;
+}
+.shopify-content a {
+  @apply text-primary underline underline-offset-4;
+}

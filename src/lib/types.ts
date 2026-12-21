@@ -1,52 +1,54 @@
-import type {
-  GQLExtensions,
-  Headers,
-  ResponseErrors,
-} from "@shopify/graphql-client";
+export type Money = {
+  amount: string;
+  currencyCode: string;
+};
 
-export type ShopifyResponse<T> = {
-  errors?: ResponseErrors;
-  extensions?: GQLExtensions;
-  data: T;
-  headers?: Headers;
+export type SelectedOption = {
+  name: string;
+  value: string;
+};
+
+export type ProductVariant = {
+  id: string;
+  title: string;
+  availableForSale: boolean;
+  quantityAvailable: number | null;
+  price: Money;
+  selectedOptions: SelectedOption[];
+  image: { url: string; altText: string | null } | null;
+};
+
+export type ProductOption = {
+  name: string;
+  values: string[];
+};
+
+export type ProductImage = {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  altText: string | null;
 };
 
 export type Product = {
   id: string;
   slug: string;
-  description: string;
   title: string;
+  description: string;
   category?: {
     id: string;
     name: string;
+  } | null;
+  collections: Collection[];
+  images: ProductImage[];
+  options: ProductOption[];
+  variants: ProductVariant[];
+  priceRange: {
+    minVariantPrice: Money;
+    maxVariantPrice: Money;
   };
-  collections?: Collection[];
-  images: {
-    height: number;
-    id: string;
-    url: string;
-    width: number;
-  }[];
-  variants?: {
-    id: string;
-    price: {
-      amount: string;
-      currencyCode: "GBP";
-    };
-    quantityAvailable: number;
-    title: string;
-  }[];
-  priceRange?: {
-    maxVariantPrice: {
-      amount: string;
-      currencyCode: string;
-    };
-    minVariantPrice: {
-      amount: string;
-      currencyCode: string;
-    };
-  };
-  createdAt: Date | string
+  createdAt: string;
 };
 
 export type Collection = {
@@ -55,33 +57,56 @@ export type Collection = {
   title: string;
   image: {
     url: string;
-    altText: string;
-  }
+    altText: string | null;
+  } | null;
 };
 
 export type Customer = {
+  id: string;
   email: string;
   firstName: string;
-  id: string;
   lastName: string;
-  phone: string;
+  phone: string | null;
+};
+
+export type CartLine = {
+  id: string;
+  quantity: number;
+  cost: {
+    totalAmount: Money;
+  };
+  merchandise: {
+    id: string;
+    title: string;
+    selectedOptions: SelectedOption[];
+    image: { url: string; altText: string | null } | null;
+    product: { title: string; handle: string };
+  };
 };
 
 export type Cart = {
   id: string;
   checkoutUrl: string;
   totalQuantity: number;
-  items: {
-    id: string;
-    quantity: number;
-    cost: {
-      totalAmount: { amount: string; currencyCode: string }
-    };
-    merchandise: {
-      id: string;
-      title: string;
-      image: { url: string; altTexT: string };
-      product: { title: string; handle: string }
-    }
-  }[];
-}
+  subtotal: Money;
+  discountCodes: { code: string; applicable: boolean }[];
+  items: CartLine[];
+};
+
+/** A Shopify taxonomy category the store sells, with a friendly URL slug. */
+export type StoreCategory = {
+  id: string;
+  slug: string;
+  label: string;
+};
+
+export type StoreFilters = {
+  categories: StoreCategory[];
+  /** Highest product price in the store, rounded up to a whole number. */
+  priceMax: number;
+};
+
+export type ContentPage = {
+  title: string;
+  body: string;
+} | null;

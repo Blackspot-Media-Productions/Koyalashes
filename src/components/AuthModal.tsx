@@ -1,219 +1,146 @@
-import { useState, type SubmitEvent } from "react";
-import TextField from "./ui/TextField";
-import Button from "./Button";
+import { Loader2, XCircle } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { errorMessage } from "~/lib/utils";
 import { createCustomer, loginCustomer } from "~/shopify/requests/auth";
-import { Loader2 } from "lucide-react";
+import Button from "./Button";
+import TextField from "./ui/TextField";
 
 type Props = {
   closeModal: () => void;
 };
 
-export default function AuthModal(props: Props) {
-  const [tab, setTab] = useState<"login" | "signup">("login");
+type Tab = "login" | "signup";
+
+function formValue(form: FormData, key: string) {
+  return ((form.get(key) as string | null) ?? "").trim();
+}
+
+export default function AuthModal({ closeModal }: Props) {
+  const [tab, setTab] = useState<Tab>("login");
   const [acceptsMarketing, setAcceptsMarketing] = useState(false);
-
   const [inProgress, setInProgress] = useState(false);
-  const [error, setError] = useState({
-    login: "",
-    signup: "",
-  });
+  const [error, setError] = useState("");
 
-  const handleLogin = async (e: SubmitEvent<HTMLFormElement>) => {
-    try {
-      e.preventDefault();
-      setError({ login: "", signup: "" });
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && closeModal();
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeModal]);
 
-      const form = new FormData(e.target);
-      const payload = {
-        email: (form.get("email") as string) || "",
-        password: (form.get("password") as string) || "",
-      };
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
 
-      if (!payload.email || !payload.password) {
-        setError((current) => ({
-          ...current,
-          login: "Please fill all the fields in the form!",
-        }));
-        return;
-      }
+    const form = new FormData(e.currentTarget);
+    const email = formValue(form, "email");
+    const password = (form.get("password") as string | null) ?? "";
+    const firstName = formValue(form, "firstName");
+    const lastName = formValue(form, "lastName");
 
-      setInProgress(true);
-      await loginCustomer(payload);
-    } catch (error) {
-      let errorMessage = "Something went wrong";
-      if (Array.isArray(error)) {
-        errorMessage = error[0].message;
-      }
-
-      setError((current) => ({ ...current, login: errorMessage }));
-    } finally {
-      setInProgress(false)
+    const missing =
+      !email || !password || (tab === "signup" && (!firstName || !lastName));
+    if (missing) {
+      setError("Please fill in all the fields.");
+      return;
     }
-  };
 
-  const handleSignup = async (e: SubmitEvent<HTMLFormElement>) => {
+    setInProgress(true);
     try {
-      e.preventDefault();
-      setError({ login: "", signup: "" });
-
-      const form = new FormData(e.target);
-      const payload = {
-        firstName: (form.get("firstName") as string) || "",
-        lastName: (form.get("lastName") as string) || "",
-        email: (form.get("email") as string) || "",
-        // phone: (form.get("phone") as string) || "",
-        password: (form.get("password") as string) || "",
-        acceptsMarketing,
-      };
-
-      if (
-        !payload.email ||
-        !payload.password ||
-        !payload.firstName ||
-        // !payload.phone ||
-        !payload.lastName
-      ) {
-        setError((current) => ({
-          ...current,
-          signup: "Please fill all the fields in the form!",
-        }));
-        return;
+      if (tab === "login") {
+        await loginCustomer({ email, password });
+      } else {
+        await createCustomer({ email, password, firstName, lastName, acceptsMarketing });
       }
-
-      setInProgress(true)
-      await createCustomer(payload);
-      console.log("hiii")
-    } catch (error) {
-      let errorMessage = "Something went wrong";
-      if (Array.isArray(error)) {
-        errorMessage = error[0].message;
-      } else if (error instanceof Error) {
-        errorMessage = error.message
-      }
-
-      console.log(error)
-      setError((current) => ({ ...current, signup: errorMessage }));
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
-      setInProgress(false)
+      setInProgress(false);
     }
   };
 
   return (
     <div
-      onClick={props.closeModal}
-      className="w-full h-screen bg-near-black/20 backdrop-blur-md fixed top-0 left-0 z-99999999 flex items-center justify-center"
+      onClick={closeModal}
+      className="w-full h-dvh bg-near-black/20 backdrop-blur-md fixed top-0 left-0 z-99999999 flex items-center justify-center p-4"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tab === "login" ? "Sign in" : "Create an account"}
         onClick={(e) => e.stopPropagation()}
-        className="w-1/3 max-h-[80vh] bg-white py-4 px-6 rounded-2xl"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white py-5 px-5 sm:px-6 rounded-2xl"
       >
-        <div className="w-fit flex border border-input p-2 mb-8">
-          {["login", "signup"].map((tabOption) => (
-            <button
-              key={tabOption}
-              type="button"
-              onClick={() => setTab(tabOption as typeof tab)}
-              className={`w-24 py-1.5 grid place-content-center ${tab === tabOption ? "bg-input" : "bg-white"}`}
-            >
-              <span className="text-sm capitalize">{tabOption}</span>
-            </button>
-          ))}
+        <div className="mb-8 flex items-center justify-between">
+          <div className="w-fit flex border border-input p-1.5">
+            {(["login", "signup"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => {
+                  setTab(option);
+                  setError("");
+                }}
+                className={`w-22 sm:w-24 py-1.5 grid place-content-center ${
+                  tab === option ? "bg-input" : "bg-white"
+                }`}
+              >
+                <span className="text-sm">{option === "login" ? "Login" : "Sign up"}</span>
+              </button>
+            ))}
+          </div>
+
+          <button type="button" onClick={closeModal} aria-label="Close">
+            <XCircle size={22} className="text-primary" />
+          </button>
         </div>
 
-        <div>
-          {tab === "login" ? (
-            <div>
-              <h2 className="font-dm-serif text-xl">Sign in to continue</h2>
-              <p className="text-sm text-muted">
-                Enter your login details to continue.
-              </p>
+        <h2 className="font-dm-serif text-xl">
+          {tab === "login" ? "Sign in to continue" : "Create a new account"}
+        </h2>
+        <p className="text-sm text-muted">
+          {tab === "login"
+            ? "Enter your login details to continue."
+            : "Fill in the form below to proceed."}
+        </p>
 
-              {error.login && (
-                <p className="text-red-500 text-sm mt-3">{error.login}</p>
-              )}
+        {error && <p className="text-red-600 text-sm mt-3">{error}</p>}
 
-              <form
-                onSubmit={handleLogin}
-                className="mt-6 flex flex-col gap-y-4"
-              >
-                <TextField
-                  type="email"
-                  id="email"
-                  name="email"
-                  placeholder="Email address"
-                />
-                <TextField
-                  type="password"
-                  id="password"
-                  name="password"
-                  placeholder="Password"
-                />
-                <Button type="submit" disabled={inProgress}>{inProgress ? <Loader2 size={19} /> : "Sign in"}</Button>
-              </form>
-            </div>
-          ) : (
-            <div>
-              <h2 className="font-dm-serif text-xl">Create a new account</h2>
-              <p className="text-sm text-muted">
-                Fill the form below to proceed.
-              </p>
-
-              {error.signup && (
-                <p className="text-red-500 text-sm mt-3">{error.signup}</p>
-              )}
-
-              <form
-                onSubmit={handleSignup}
-                className="mt-6 flex flex-col gap-y-4"
-              >
-                <div className="flex items-center gap-x-4">
-                  <TextField
-                    id="first-name"
-                    name="firstName"
-                    placeholder="First Name"
-                  />
-                  <TextField
-                    id="last-name"
-                    name="lastName"
-                    placeholder="Last Name"
-                  />
-                </div>
-
-                <TextField
-                  type="email"
-                  id="email"
-                  name="email"
-                  placeholder="Email address"
-                />
-                {/*<TextField id="phone" name="phone" placeholder="Phone number" />*/}
-                <TextField
-                  type="password"
-                  id="password"
-                  name="password"
-                  placeholder="Password"
-                />
-
-                <div className="flex items-center gap-x-2">
-                  <input
-                    type="checkbox"
-                    id="accept-marketing"
-                    name="acceptsMarketing"
-                    className="accent-primary"
-                    checked={acceptsMarketing}
-                    onChange={(e) => setAcceptsMarketing(e.target.checked)}
-                  />
-                  <label
-                    htmlFor="accept-marketing"
-                    className="text-sm text-muted"
-                  >
-                    Send me updates, discounts, and news via email.
-                  </label>
-                </div>
-                <Button type="submit" disabled={inProgress}>{inProgress ? <Loader2 size={19} /> : "Create Account"}</Button>
-              </form>
+        <form key={tab} onSubmit={submit} className="mt-6 flex flex-col gap-y-4">
+          {tab === "signup" && (
+            <div className="flex flex-col sm:flex-row gap-4">
+              <TextField id="first-name" name="firstName" placeholder="First name" />
+              <TextField id="last-name" name="lastName" placeholder="Last name" />
             </div>
           )}
-        </div>
+          <TextField type="email" id="email" name="email" placeholder="Email address" />
+          <TextField type="password" id="password" name="password" placeholder="Password" />
+
+          {tab === "signup" && (
+            <div className="flex items-center gap-x-2">
+              <input
+                type="checkbox"
+                id="accept-marketing"
+                name="acceptsMarketing"
+                className="accent-primary"
+                checked={acceptsMarketing}
+                onChange={(e) => setAcceptsMarketing(e.target.checked)}
+              />
+              <label htmlFor="accept-marketing" className="text-sm text-muted">
+                Send me updates, discounts, and news via email.
+              </label>
+            </div>
+          )}
+
+          <Button type="submit" disabled={inProgress}>
+            {inProgress ? (
+              <Loader2 size={19} className="animate-spin" />
+            ) : tab === "login" ? (
+              "Sign in"
+            ) : (
+              "Create account"
+            )}
+          </Button>
+        </form>
       </div>
     </div>
   );

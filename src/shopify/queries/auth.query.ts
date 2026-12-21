@@ -1,12 +1,8 @@
 export const signupMutation = `
-  mutation createCustomerAccount($input: CustomerCreateInput!) {
+  mutation CreateCustomer($input: CustomerCreateInput!) {
     customerCreate(input: $input) {
       customer {
         id
-        email
-        firstName
-        lastName
-        phone
       }
       customerUserErrors {
         code
@@ -17,7 +13,7 @@ export const signupMutation = `
   }
 `;
 
-export const fetchUserQuery = `
+export const fetchCustomerQuery = `
   query GetCustomer($customerAccessToken: String!) {
     customer(customerAccessToken: $customerAccessToken) {
       id
@@ -30,36 +26,12 @@ export const fetchUserQuery = `
 `;
 
 export const createAccessTokenMutation = `
-  mutation customerAccessTokenCreate($input: CustomerAccessTokenCreateInput!) {
+  mutation CreateCustomerAccessToken($input: CustomerAccessTokenCreateInput!) {
     customerAccessTokenCreate(input: $input) {
       customerAccessToken {
         accessToken
         expiresAt
       }
-      customerUserErrors {
-        code
-        field
-        message
-      }
-    }
-  }
-`;
-
-export const requestPswdResetMutation = `
-  mutation recoverCustomerAccount($email: String!) {
-    customerRecover(email: $email) {
-      customerUserErrors {
-        code
-        field
-        message
-      }
-    }
-  }
-`;
-
-export const resetPasswordMutation = `
-  mutation ResetPassword($resetUrl: URL!, $password: String!) {
-    customerResetByUrl(resetUrl: $resetUrl, password: $password) {
       customerUserErrors {
         code
         field

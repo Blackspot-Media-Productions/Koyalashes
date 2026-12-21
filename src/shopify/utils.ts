@@ -1,150 +1,103 @@
-import type { Cart, Collection, Product, ShopifyResponse } from "~/lib/types";
+import { CATEGORY_ALIASES, DEFAULT_CURRENCY } from "~/lib/config";
 import type {
-  SCategorySearch,
-  SCollectionEdges,
-  SProductEdges,
-} from "./types/product.types";
-import type { CustomerAccessToken } from "./types/auth.types";
-import { KEYS, saveCookie } from "~/lib/utils";
-import type { SCartGet } from "./types/cart.types";
+  Cart,
+  Collection,
+  Product,
+  StoreCategory,
+  StoreFilters,
+} from "~/lib/types";
+import type { SCartNode, SCollectionNode, SFilter, SProductNode } from "./types";
 
-export function toProductsArray(products: SProductEdges[]): Product[] {
-  return products.map((product) => ({
-    id: product.node.id,
-    description: product.node.description,
-    slug: product.node.handle,
-    category: product.node.category,
-    collections: toCollectionsArrayFromNodes(product.node.collections.nodes),
-    images: product.node.images.edges.map((img) => ({
-      height: img.node.height,
-      width: img.node.width,
-      id: img.node.id,
-      url: img.node.url,
-    })),
-    title: product.node.title,
-    variants: product.node.variants?.edges.map((variant) => ({
-      id: variant.node.id,
-      price: variant.node.price,
-      quantityAvailable: variant.node.quantityAvailable,
-      title: variant.node.title,
-    })),
-    priceRange: product.node.priceRange,
-    createdAt: product.node.createdAt,
-  }));
-}
-
-export function toProduct(product: SProductEdges["node"]): Product {
+export function toCollection(collection: SCollectionNode): Collection {
   return {
-    id: product.id,
-    description: product.description,
-    slug: product.handle,
-    title: product.title,
-    category: product.category,
-    collections: toCollectionsArrayFromNodes(product.collections.nodes),
-    images: product.images.edges.map((img) => ({
-      height: img.node.height,
-      width: img.node.width,
-      id: img.node.id,
-      url: img.node.url,
-    })),
-    variants: product.variants?.edges.map((variant) => ({
-      id: variant.node.id,
-      price: variant.node.price,
-      quantityAvailable: variant.node.quantityAvailable,
-      title: variant.node.title,
-    })),
-    priceRange: product.priceRange,
-    createdAt: product.createdAt,
-  };
-}
-
-export function toCollectionsArray(
-  collections: SCollectionEdges[],
-): Collection[] {
-  return collections.map((collection) => ({
-    id: collection.node.id,
-    slug: collection.node.handle,
-    title: collection.node.title,
-    image: collection.node.image,
-  }));
-}
-
-export function toCollectionsArrayFromNodes(
-  collections: SCollectionEdges["node"][],
-): Collection[] {
-  return collections.map((collection) => ({
     id: collection.id,
     slug: collection.handle,
     title: collection.title,
     image: collection.image,
-  }));
+  };
 }
 
-export function handleToken(tokenResult: ShopifyResponse<CustomerAccessToken>) {
-  if (tokenResult.errors) {
-    return { errors: tokenResult.errors, data: null };
-  }
-
-  const customerTokenUserErrors =
-    tokenResult.data.customerAccessTokenCreate.customerUserErrors;
-
-  if (customerTokenUserErrors.length > 0) {
-    return { errors: customerTokenUserErrors, data: null };
-  }
-
-  const customerAccessToken =
-    tokenResult.data.customerAccessTokenCreate.customerAccessToken;
-
-  if (customerAccessToken.accessToken) {
-    saveCookie({
-      key: KEYS.CUSTOMER_TOKEN_COOKIE,
-      value: customerAccessToken.accessToken,
-      options: {
-        expires: new Date(customerAccessToken.expiresAt),
-      },
-    });
-  }
-
-  return { errors: null, data: customerAccessToken.accessToken };
-}
-
-export function toProductsArrayFromSearch(
-  products: SCategorySearch["search"],
-): Product[] {
-  return products.nodes.map((product) => ({
+export function toProduct(product: SProductNode): Product {
+  return {
     id: product.id,
-    description: product.description,
     slug: product.handle,
-    category: product.category,
-    collections: toCollectionsArrayFromNodes(product.collections.nodes),
-    images: product.images.edges.map((img) => ({
-      height: img.node.height,
-      width: img.node.width,
-      id: img.node.id,
-      url: img.node.url,
-    })),
     title: product.title,
-    variants: product.variants?.edges.map((variant) => ({
-      id: variant.node.id,
-      price: variant.node.price,
-      quantityAvailable: variant.node.quantityAvailable,
-      title: variant.node.title,
+    description: product.description,
+    category: product.category,
+    collections: product.collections.nodes.map(toCollection),
+    images: product.images.nodes,
+    options: product.options.map((option) => ({
+      name: option.name,
+      values: option.optionValues.map((value) => value.name),
     })),
+    variants: product.variants.nodes,
     priceRange: product.priceRange,
     createdAt: product.createdAt,
-  }));
+  };
 }
 
-export function toCart(cart: SCartGet["cart"]): Cart {
+export function toCart(cart: SCartNode): Cart {
   return {
     id: cart.id,
     checkoutUrl: cart.checkoutUrl,
     totalQuantity: cart.totalQuantity,
-    items: cart.lines.nodes.map((node) => ({
-      id: node.id,
-      cost: node.cost,
-      merchandise: node.merchandise,
-      quantity: node.quantity,
-    })),
+    subtotal: cart.cost.subtotalAmount ?? {
+      amount: "0",
+      currencyCode: DEFAULT_CURRENCY,
+    },
+    discountCodes: cart.discountCodes,
+    items: cart.lines.nodes.filter((line) => line.merchandise?.id),
   };
+}
+
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+/** Builds the category list and price ceiling from Shopify's search filters. */
+export function toStoreFilters(filters: SFilter[]): StoreFilters {
+  const categories: StoreCategory[] = [];
+  let priceMax = 0;
+
+  for (const filter of filters) {
+    if (filter.id === "filter.p.t.category") {
+      for (const value of filter.values) {
+        const id = (JSON.parse(value.input) as { category?: { id?: string } })
+          .category?.id;
+        if (!id) continue;
+        const alias = CATEGORY_ALIASES[value.label];
+        categories.push({
+          id,
+          slug: alias?.slug ?? slugify(value.label),
+          label: alias?.label ?? value.label,
+        });
+      }
+    }
+
+    if (filter.type === "PRICE_RANGE") {
+      const input = JSON.parse(filter.values[0]?.input ?? "{}") as {
+        price?: { max?: number };
+      };
+      priceMax = Math.max(priceMax, Math.ceil(input.price?.max ?? 0));
+    }
+  }
+
+  return { categories, priceMax: priceMax || 100 };
+}
+
+/** Finds the store category a product belongs to (Shopify returns a full GID on products). */
+export function categoryOfProduct(
+  categories: StoreCategory[],
+  product: Pick<Product, "category">,
+) {
+  const productCategoryId = product.category?.id;
+  if (!productCategoryId) return undefined;
+  return categories.find(
+    (category) =>
+      productCategoryId === category.id ||
+      productCategoryId.endsWith(`/${category.id}`),
+  );
 }

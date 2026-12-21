@@ -8,10 +8,11 @@ import {
 } from "~/shadcn/components/ui/carousel";
 import Autoplay from "embla-carousel-autoplay";
 
-type Props = {
-  data: Record<string, unknown>[];
-  key: string;
-  render: (item: unknown) => ReactNode;
+type Props<T> = {
+  data: T[];
+  /** Returns a stable, unique React key for an item (usually its id). */
+  itemKey: (item: T) => string;
+  render: (item: T) => ReactNode;
   showDots?: boolean;
   carouselOpts?: Partial<CarouselOptions>;
   autoplay?: boolean;
@@ -19,7 +20,7 @@ type Props = {
   ccClassName?: string;
 };
 
-export default function Slider({ showDots = true, ...props }: Props) {
+export default function Slider<T>({ showDots = true, autoplay = false, ...props }: Props<T>) {
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
   const [count, setCount] = useState(0);
@@ -27,54 +28,54 @@ export default function Slider({ showDots = true, ...props }: Props) {
   const plugin = useRef(
     Autoplay({
       delay: 5000,
-      stopOnInteraction: false,
-      stopOnMouseEnter: true,
-      active: props.autoplay,
+      stopOnInteraction: true,
+      stopOnMouseEnter: false,
+      active: autoplay,
+      jump: false,
     }),
   );
 
   useEffect(() => {
-    if (!api) {
-      return;
-    }
+    if (!api) return;
 
-    setCount(api.scrollSnapList().length);
-    setCurrent(api.selectedScrollSnap());
-
-    api.on("select", () => {
+    const update = () => {
+      setCount(api.scrollSnapList().length);
       setCurrent(api.selectedScrollSnap());
-    });
+    };
+
+    update();
+    api.on("select", update);
+    api.on("reInit", update);
+    return () => {
+      api.off("select", update);
+      api.off("reInit", update);
+    };
   }, [api]);
 
   return (
     <div className="relative">
       <Carousel
         setApi={setApi}
-        opts={{ loop: props.autoplay, ...props.carouselOpts }}
+        opts={{ loop: autoplay, containScroll: "keepSnaps", ...props.carouselOpts }}
         plugins={[plugin.current]}
         onMouseEnter={plugin.current.stop}
         onMouseLeave={plugin.current.reset}
       >
         <CarouselContent className={props.ccClassName}>
-          {props.data.map((item, index) => {
-            return (
-              <CarouselItem
-                key={(item[props.key] as string) || `${Date.now()}-${index}`}
-                className={props.ciClassName}
-              >
-                {props.render(item)}
-              </CarouselItem>
-            );
-          })}
+          {props.data.map((item) => (
+            <CarouselItem key={props.itemKey(item)} className={props.ciClassName}>
+              {props.render(item)}
+            </CarouselItem>
+          ))}
         </CarouselContent>
       </Carousel>
 
-      {/* Dot Indicators */}
-      {showDots && (
+      {showDots && count > 1 && (
         <div className="absolute bottom-[6vh] left-1/2 -translate-x-1/2 py-2 flex justify-center gap-2">
           {Array.from({ length: count }).map((_, index) => (
             <button
               key={index}
+              type="button"
               onClick={() => api?.scrollTo(index)}
               className={`h-2.5 w-2.5 rounded-full transition-colors ${
                 index === current ? "bg-primary" : "bg-grey hover:bg-grey/70"

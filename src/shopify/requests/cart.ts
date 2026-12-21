@@ -1,157 +1,132 @@
-import client from "~/lib/shopify-client";
-import { addToCartQuery, createCartQuery, getCartItemsQuery, removeCartItemQuery, updateCartQuantityQuery } from "../queries/cart.query";
-import type { ShopifyResponse } from "~/lib/types";
-import type { SCartAdd, SCartCreate, SCartGet } from "../types/cart.types";
-import { getCookie, KEYS, saveCookie } from "~/lib/utils";
-import { toCart } from "../utils";
 import { getDefaultStore } from "jotai";
-import { cartAtom, prevCartLengthAtom } from "~/store/cart.store";
+import { shopifyRequest } from "~/lib/shopify-client";
+import type { Cart } from "~/lib/types";
+import { deleteCookie, getCookie, KEYS, saveCookie } from "~/lib/utils";
+import { cartAtom } from "~/store/cart.store";
+import {
+  addToCartMutation,
+  createCartMutation,
+  getCartQuery,
+  removeCartLineMutation,
+  updateBuyerIdentityMutation,
+  updateCartLineMutation,
+  updateDiscountCodesMutation,
+} from "../queries/cart.query";
+import type { SCartNode, SCartPayload } from "../types";
+import { toCart } from "../utils";
 
-export async function createCart(
-  variantId: string,
-  quantity: number = 1,
-  loading?: (status: boolean) => void,
-) {
-  loading?.(true);
-  const { data, errors, extensions } = (await client.request(createCartQuery, {
-    variables: {
-      lines: [{ merchandiseId: variantId, quantity }],
-    },
-  })) as ShopifyResponse<SCartCreate>;
-
-  if (data.cartCreate.userErrors.length === 0) {
-    saveCookie({
-      key: KEYS.CART_ID,
-      value: data.cartCreate.cart.id,
-      options: { expires: 7 },
-    });
-    saveCookie({
-      key: KEYS.CHECKOUT_URL,
-      value: data.cartCreate.cart.checkoutUrl,
-      options: { expires: 7 },
-    });
-  }
-
-  loading?.(false);
-
-  await getCart();
-
-  return {
-    errors,
-    extensions,
-    userErrors: data.cartCreate.userErrors,
-  };
+export class CartError extends Error {
+  name = "CartError";
 }
 
-export async function addToCart(
-  variantId: string,
-  quantity: number = 1,
-  loading?: (status: boolean) => void,
-) {
+const CART_COOKIE_DAYS = 7;
 
-  const cartId = getCookie(KEYS.CART_ID);
-  if (!cartId) {
-    loading?.(true);
-    const result = await createCart(variantId, quantity);
-    loading?.(false);
-    return {
-      errors: result.errors,
-      extensions: result.extensions,
-      userErrors: result.userErrors,
-    };
+function storeCart(cartNode: SCartNode | null): Cart | null {
+  const cart = cartNode ? toCart(cartNode) : null;
+  getDefaultStore().set(cartAtom, cart);
+
+  if (cart) {
+    saveCookie({ key: KEYS.CART_ID, value: cart.id, options: { expires: CART_COOKIE_DAYS } });
+  } else {
+    deleteCookie(KEYS.CART_ID);
   }
-
-  const { data, errors, extensions } = await client.request(addToCartQuery, {
-    variables: {
-      cartId,
-      lines: [
-        { merchandiseId: variantId, quantity }
-      ],
-    },
-  }) as ShopifyResponse<SCartAdd>;
-
-  if (!errors && data?.cartLinesAdd.userErrors.length === 0) {
-    saveCookie({
-      key: KEYS.CART_ID,
-      value: data.cartLinesAdd.cart.id,
-      options: { expires: 7 },
-    });
-    saveCookie({
-      key: KEYS.CHECKOUT_URL,
-      value: data.cartLinesAdd.cart.checkoutUrl,
-      options: { expires: 7 },
-    });
-  }
-
-  loading?.(false);
-
-  await getCart();
-
-  return {
-    errors,
-    extensions,
-    userErrors: data.cartLinesAdd.userErrors,
-  };
+  return cart;
 }
 
-export async function getCart() {
+/** Stores the cart from a mutation payload, or throws its first user error. */
+function handlePayload(payload: SCartPayload): Cart | null {
+  if (payload.userErrors.length > 0) {
+    throw new CartError(payload.userErrors[0].message);
+  }
+  return storeCart(payload.cart);
+}
+
+/** Loads the saved cart into the store. Clears the cookie if the cart has expired. */
+export async function getCart(): Promise<Cart | null> {
   const cartId = getCookie(KEYS.CART_ID);
   if (!cartId) return null;
 
-  const { data, errors, extensions } = await client.request(getCartItemsQuery, {
-    variables: { cartId, after: null }
-  }) as ShopifyResponse<SCartGet>;
-
-  if (!errors) {
-    const store = getDefaultStore();
-    const cartData = toCart(data.cart);
-
-    const cart = store.get(cartAtom);
-    if (cart === null) {
-      store.set(prevCartLengthAtom, cartData.items.length);
-    }
-
-    store.set(cartAtom, cartData);
-  }
-
-  return {
-    errors,
-    extensions,
-  }
+  const data = await shopifyRequest<{ cart: SCartNode | null }>(getCartQuery, { cartId });
+  return storeCart(data.cart);
 }
 
-export async function updateCartQuantity(itemId: string, newQuantity: number) {
-  const cartId = getCookie(KEYS.CART_ID);
-  if (!cartId) return;
-
-  const { errors, extensions } = await client.request(updateCartQuantityQuery, {
-    variables: { cartId, lineId: itemId, quantity: newQuantity }
+async function createCart(variantId: string, quantity: number) {
+  const customerAccessToken = getCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
+  const data = await shopifyRequest<{ cartCreate: SCartPayload }>(createCartMutation, {
+    input: {
+      lines: [{ merchandiseId: variantId, quantity }],
+      ...(customerAccessToken ? { buyerIdentity: { customerAccessToken } } : {}),
+    },
   });
-
-  if (!errors) {
-    await getCart();
-  }
-
-  return {
-    errors,
-    extensions
-  }
+  return handlePayload(data.cartCreate);
 }
 
-export async function removeCartItem(itemId: string) {
-  const cartId = getCookie(KEYS.CART_ID);
-  if (!cartId) return;
+export async function addToCart(variantId: string, quantity = 1) {
+  if (!variantId) throw new CartError("This product is not available right now.");
 
-  const { errors, extensions } = await client.request(removeCartItemQuery, {
-    variables: { cartId, lineIds: [itemId] }
+  const cartId = getCookie(KEYS.CART_ID);
+  if (!cartId) return createCart(variantId, quantity);
+
+  const data = await shopifyRequest<{ cartLinesAdd: SCartPayload }>(addToCartMutation, {
+    cartId,
+    lines: [{ merchandiseId: variantId, quantity }],
   });
 
-  if (!errors) {
-    await getCart();
-  }
+  // The saved cart has expired or was completed: start a new one.
+  if (!data.cartLinesAdd.cart) return createCart(variantId, quantity);
+  return handlePayload(data.cartLinesAdd);
+}
 
-  return {
-    errors,
-    extensions
-  }
+export async function updateCartQuantity(lineId: string, quantity: number) {
+  const cartId = getCookie(KEYS.CART_ID);
+  if (!cartId) return null;
+
+  const data = await shopifyRequest<{ cartLinesUpdate: SCartPayload }>(
+    updateCartLineMutation,
+    { cartId, lineId, quantity },
+  );
+  return handlePayload(data.cartLinesUpdate);
+}
+
+export async function removeCartItem(lineId: string) {
+  const cartId = getCookie(KEYS.CART_ID);
+  if (!cartId) return null;
+
+  const data = await shopifyRequest<{ cartLinesRemove: SCartPayload }>(
+    removeCartLineMutation,
+    { cartId, lineIds: [lineId] },
+  );
+  return handlePayload(data.cartLinesRemove);
+}
+
+/**
+ * Applies discount codes to the cart (an empty list removes them all).
+ * Shopify accepts unknown codes and marks them `applicable: false`.
+ */
+export async function setDiscountCodes(codes: string[]) {
+  const cartId = getCookie(KEYS.CART_ID);
+  if (!cartId) throw new CartError("Add an item to your cart before using a discount code.");
+
+  const data = await shopifyRequest<{ cartDiscountCodesUpdate: SCartPayload }>(
+    updateDiscountCodesMutation,
+    { cartId, discountCodes: codes },
+  );
+  return handlePayload(data.cartDiscountCodesUpdate);
+}
+
+/** Links the saved cart to a logged-in customer so checkout uses their account. */
+export async function linkCartToCustomer(customerAccessToken: string) {
+  const cartId = getCookie(KEYS.CART_ID);
+  if (!cartId) return null;
+
+  const data = await shopifyRequest<{ cartBuyerIdentityUpdate: SCartPayload }>(
+    updateBuyerIdentityMutation,
+    { cartId, buyerIdentity: { customerAccessToken } },
+  );
+  return handlePayload(data.cartBuyerIdentityUpdate);
+}
+
+/** Forgets the saved cart locally (used on logout). */
+export function clearCart() {
+  storeCart(null);
 }

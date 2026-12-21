@@ -1,160 +1,101 @@
-import client from "~/lib/shopify-client";
+import { shopifyRequest } from "~/lib/shopify-client";
+import type { Collection, Product, StoreFilters } from "~/lib/types";
 import {
   collectionsQuery,
-  filteredProductsQuery,
-  latestProductQuery,
-  productQuery,
-  productsByCategoryQuery,
+  latestProductsQuery,
+  productByHandleQuery,
   productsByCollectionQuery,
-  productsQuery,
-  type ProductsQueryCounts,
+  searchProductsQuery,
+  storeFiltersQuery,
 } from "../queries/product.query";
-import {
-  toCollectionsArray,
-  toProduct,
-  toProductsArray,
-  toProductsArrayFromSearch,
-} from "../utils";
-import type { ShopifyResponse } from "~/lib/types";
-import type {
-  SCategorySearch,
-  SCollection,
-  SCollectionWithProducts,
-  SProduct,
-  SProductFilters,
-  SProductLatest,
-  SProducts,
-} from "../types/product.types";
-import { getCategoryIdFromName } from "~/lib/utils";
+import type { SCollectionNode, SFilter, SPageInfo, SProductNode } from "../types";
+import { toCollection, toProduct, toStoreFilters } from "../utils";
 
-/**
- * Fetches a list of products from Shopify based on optional query counts and pagination limits.
- *
- * @param {ProductsQueryCounts} [counts] - Optional configuration specifying the number of products and variants to fetch.
- * @returns {Promise<{ errors: any[] | null; extensions: any; data: any[] }>} An object containing errors, extensions, and a mapped array of product objects.
- */
-export async function fetchProducts(counts?: ProductsQueryCounts) {
-  const { data, errors, extensions } = (await client.request(
-    productsQuery(counts),
-  )) as ShopifyResponse<SProducts>;
-
-  return {
-    errors,
-    extensions,
-    products: toProductsArray(data.products.edges),
-  };
+/** Returns the product with this handle, or null when it does not exist. */
+export async function getProductBySlug(handle: string): Promise<Product | null> {
+  const data = await shopifyRequest<{ product: SProductNode | null }>(
+    productByHandleQuery,
+    { handle },
+  );
+  return data.product ? toProduct(data.product) : null;
 }
 
-/**
- * Fetches a single product by its unique URL handle (slug) from Shopify.
- *
- * @param {string} handle - The unique handle/slug of the product to retrieve.
- * @param {ProductsQueryCounts} [counts] - Optional configuration specifying the number of variants, images, etc. to fetch.
- * @returns {Promise<{ errors: any[] | null; extensions: any; data: any }>} An object containing errors, extensions, and the mapped product object.
- */
-export async function getProductBySlug(
-  handle: string,
-  counts?: ProductsQueryCounts,
-) {
-  const { data, errors, extensions } = (await client.request(
-    productQuery(counts),
-    { variables: { handle } },
-  )) as ShopifyResponse<SProduct>;
-
-  return {
-    errors,
-    extensions,
-    product: toProduct(data.product),
-  };
+export async function getCollections(first = 100): Promise<Collection[]> {
+  const data = await shopifyRequest<{ collections: { nodes: SCollectionNode[] } }>(
+    collectionsQuery,
+    { first },
+  );
+  return data.collections.nodes.map(toCollection);
 }
 
-export async function getCollections(count: number = 10) {
-  const parsedCount = typeof count === "number" && !isNaN(count) ? count : 10;
-
-  const { data, errors, extensions } = (await client.request(
-    collectionsQuery(parsedCount),
-  )) as ShopifyResponse<SCollection>;
-
-  return {
-    errors,
-    extensions,
-    collections: toCollectionsArray(data.collections.edges),
-  };
-}
-
+/** Best-selling products in a collection. Returns [] when the collection does not exist. */
 export async function getProductsByCollection(
-  collectionSlug: string,
-  productCount?: number,
-) {
-  const { data, errors, extensions } = (await client.request(
-    productsByCollectionQuery(productCount),
-    { variables: { handle: collectionSlug } },
-  )) as ShopifyResponse<SCollectionWithProducts>;
-
-  return {
-    errors,
-    extensions,
-    products: toProductsArray(data.collection.products.edges).toReversed(),
-  };
+  handle: string,
+  first = 4,
+): Promise<Product[]> {
+  const data = await shopifyRequest<{
+    collection: { products: { nodes: SProductNode[] } } | null;
+  }>(productsByCollectionQuery, { handle, first });
+  return data.collection?.products.nodes.map(toProduct) ?? [];
 }
 
-export async function getProductByCategory(
-  category: string,
-  after: string | null,
-  productCount?: number,
-) {
-  const categoryId = getCategoryIdFromName(category);
-  const { data, errors, extensions } = (await client.request(
-    productsByCategoryQuery(productCount),
-    {
-      variables: { categoryId, after },
-    },
-  )) as ShopifyResponse<SCategorySearch>;
-
-  return {
-    errors,
-    extensions,
-    products: toProductsArrayFromSearch(data.search).toSorted(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    ),
-  };
+export async function getLatestProducts(first = 3): Promise<Product[]> {
+  const data = await shopifyRequest<{ products: { nodes: SProductNode[] } }>(
+    latestProductsQuery,
+    { first },
+  );
+  return data.products.nodes.map(toProduct);
 }
 
-export async function getLatestProducts(productCount?: number) {
-  const { data, errors, extensions } = (await client.request(
-    latestProductQuery(productCount),
-  )) as ShopifyResponse<SProductLatest>;
+export type ProductSearch = {
+  /** Free-text search; empty means every product. */
+  text?: string;
+  /** Shopify taxonomy category IDs. Several IDs match any of them. */
+  categoryIds?: string[];
+  price?: { min: number; max: number };
+};
 
-  return {
-    errors,
-    extensions,
-    products: toProductsArrayFromSearch(data.products),
-  };
-}
+const SEARCH_PAGE_SIZE = 100;
+const SEARCH_MAX_PAGES = 10;
 
-export async function getFilteredProducts(
-  filters: SProductFilters,
-  productCount?: number,
-  after: string | null = null,
-) {
-  const { data, errors, extensions } = (await client.request(
-    filteredProductsQuery(productCount),
-    {
-      variables: {
+/**
+ * Returns every product matching the search, following Shopify's cursor
+ * pagination (up to 1,000 products). Sorting and paging for display happen
+ * in the UI, because Shopify search cannot sort by date or filter by collection.
+ */
+export async function searchProducts(search: ProductSearch): Promise<Product[]> {
+  const filters: Record<string, unknown>[] = [
+    ...(search.categoryIds ?? []).map((id) => ({ category: { id } })),
+  ];
+  if (search.price) {
+    filters.push({ price: { min: search.price.min, max: search.price.max } });
+  }
+
+  const products: Product[] = [];
+  let after: string | null = null;
+
+  for (let page = 0; page < SEARCH_MAX_PAGES; page++) {
+    const data: { search: { nodes: SProductNode[]; pageInfo: SPageInfo } } =
+      await shopifyRequest(searchProductsQuery, {
+        query: search.text?.trim() || "*",
         filters,
+        first: SEARCH_PAGE_SIZE,
         after,
-      },
-    },
-  )) as ShopifyResponse<SCategorySearch>;
+      });
 
-  return {
-    errors,
-    extensions,
-    products: toProductsArrayFromSearch(data.search).sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    ),
-    pagination: data.search.pageInfo,
-  };
+    // Search can return non-product nodes as empty objects; skip them.
+    products.push(...data.search.nodes.filter((node) => node.id).map(toProduct));
+
+    if (!data.search.pageInfo.hasNextPage) break;
+    after = data.search.pageInfo.endCursor;
+  }
+
+  return products;
+}
+
+export async function getStoreFilters(): Promise<StoreFilters> {
+  const data = await shopifyRequest<{ search: { productFilters: SFilter[] } }>(
+    storeFiltersQuery,
+  );
+  return toStoreFilters(data.search.productFilters);
 }

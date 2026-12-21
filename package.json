@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@fontsource-variable/geist": "^5.3.0",
     "@shopify/graphql-client": "^2.0.1",
     "@shopify/storefront-api-client": "^2.0.1",
     "@tailwindcss/vite": "^4.3.3",

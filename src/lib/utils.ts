@@ -1,9 +1,12 @@
 import Cookie from "js-cookie";
+import { DEFAULT_CURRENCY } from "./config";
+import type { Money } from "./types";
 
 export const KEYS = {
   CUSTOMER_TOKEN_COOKIE: "customer_token",
   CART_ID: "shopify-cart-id",
-  CHECKOUT_URL: "shopify-checkout-url"
+  /** No longer written; kept so logout can clear it for returning visitors. */
+  LEGACY_CHECKOUT_URL: "shopify-checkout-url",
 };
 
 type CookieOptions = {
@@ -28,7 +31,7 @@ export function getCookie(key: string) {
 }
 
 export function deleteCookie(key: string) {
-  return Cookie.remove(key);
+  return Cookie.remove(key, { path: "/" });
 }
 
 export function getTimeFromMinutes(
@@ -44,34 +47,44 @@ export function getTimeFromMinutes(
 export function getCurrencySymbolFromCode(code: string, amount: number) {
   const hasDecimals = !Number.isInteger(amount);
 
-  return new Intl.NumberFormat('en-GB', {
+  return new Intl.NumberFormat("en-GB", {
     style: "currency",
-    currency: code,
+    currency: code || DEFAULT_CURRENCY,
     minimumFractionDigits: hasDecimals ? 2 : 0,
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   }).format(amount);
 }
 
-export function debounce<T extends (...args: any[]) => void>(
-  func: T,
+export function formatMoney(money: Money | undefined | null) {
+  return getCurrencySymbolFromCode(
+    money?.currencyCode || DEFAULT_CURRENCY,
+    Number(money?.amount) || 0,
+  );
+}
+
+export function debounce<Args extends unknown[]>(
+  func: (...args: Args) => void,
   wait: number,
-): (...args: Parameters<T>) => void {
+): (...args: Args) => void {
   let timeout: ReturnType<typeof setTimeout> | undefined;
 
-  return function (this: any, ...args: Parameters<T>) {
-    if (timeout) {
-      clearTimeout(timeout);
-    }
-
-    timeout = setTimeout(() => {
-      func.apply(this, args);
-    }, wait);
+  return (...args: Args) => {
+    if (timeout) clearTimeout(timeout);
+    timeout = setTimeout(() => func(...args), wait);
   };
 }
 
-export function getCategoryIdFromName(category: string) {
-  if (category !== "wigs" && category !== "eyelashes") return;
+/** Turns any thrown value into a message safe to show a customer. */
+export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again.") {
+  if (Array.isArray(error) && typeof error[0]?.message === "string") return error[0].message as string;
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
 
-  if (category === "wigs") return "aa-2-14-12";
-  if (category === "eyelashes") return "hb-3-2-6-3-5";
+/** "£15" for a single price, "From £15" when variants are priced differently. */
+export function formatPriceRange(priceRange: { minVariantPrice: Money; maxVariantPrice: Money }) {
+  const min = formatMoney(priceRange.minVariantPrice);
+  return Number(priceRange.minVariantPrice.amount) < Number(priceRange.maxVariantPrice.amount)
+    ? `From ${min}`
+    : min;
 }

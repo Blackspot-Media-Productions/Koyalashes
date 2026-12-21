@@ -1,55 +1,73 @@
-import { Link } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router";
+import { useStoreFilters } from "~/lib/queries";
 
-const footerLinks = [
-  {
-    title: "brand",
-    links: [
-      { label: "About us", route: "/about" },
-    ]
-  },
-  {
-    title: "collection",
-    links: [
-      { label: "Wigs", route: "/products?productType=wigs" },
-      { label: "Eyelashes", route: "/products?productType=eyelashes" },
-      // { label: "Cushions", route: "/about" },
-      // { label: "Dresses", route: "/about" },
-    ]
-  },
+type FooterLink = {
+  label: string;
+  to: string;
+  search?: Record<string, string>;
+};
+
+const staticGroups: { title: string; links: FooterLink[] }[] = [
+  { title: "brand", links: [{ label: "About us", to: "/about" }] },
   {
     title: "support",
     links: [
-      { label: "FAQs", route: "/faqs" },
-      { label: "Contact us", route: "/contact" },
-    ]
+      { label: "FAQs", to: "/faqs" },
+      { label: "Contact us", to: "/contact" },
+    ],
   },
   {
     title: "policy",
     links: [
-      { label: "Privacy policy", route: "/privacy-policy" },
-      { label: "Terms & Conditions", route: "/terms" },
-      { label: "Refund policy", route: "/refund-policy" },
-    ]
+      { label: "Privacy policy", to: "/privacy-policy" },
+      { label: "Terms & Conditions", to: "/terms" },
+      { label: "Refund policy", to: "/refund-policy" },
+    ],
   },
-]
+];
 
 export default function Footer() {
+  const { categories } = useStoreFilters();
+
+  const groups = [
+    staticGroups[0],
+    {
+      title: "collection",
+      links: categories.map((category) => ({
+        label: category.label,
+        to: "/products",
+        search: { productType: category.slug },
+      })),
+    },
+    ...staticGroups.slice(1),
+  ];
+
   return (
-    <footer className="w-full bg-near-black px-22.5 py-15 flex justify-between gap-x-42.5">
-      <img src="/img/koyalashes-logo.svg" alt="brand logo" className="w-[15%]" />
-      {/* gap-x-31.5 */}
-      <div className="w-full flex justify-between">
-        {footerLinks.map((footerLink) => (
-          <div key={footerLink.title} className="space-y-3.25">
-            <h2 className="font-dm-serif text-primary text-lg uppercase">{footerLink.title}</h2>
+    <footer className="w-full bg-near-black px-6 sm:px-12 lg:px-22.5 py-12 lg:py-15 flex flex-col lg:flex-row gap-10 lg:gap-x-24 xl:gap-x-42.5">
+      <img
+        src="/img/koyalashes-logo.svg"
+        alt="Koyalashes"
+        className="w-24 lg:w-[15%] lg:max-w-40 h-auto self-start"
+      />
+      <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-8">
+        {groups.map((group) => (
+          <div key={group.title} className="space-y-3.25">
+            <h2 className="font-dm-serif text-primary text-lg uppercase">{group.title}</h2>
             <div className="flex flex-col gap-y-3.25">
-              {footerLink.links.map((link) => (
-                <Link key={link.label.toLowerCase()} to={link.route} className="text-off-white">{link.label}</Link>
+              {group.links.map((link) => (
+                <Link
+                  key={link.label}
+                  to={link.to}
+                  search={link.search as never}
+                  className="text-off-white hover:underline underline-offset-4"
+                >
+                  {link.label}
+                </Link>
               ))}
             </div>
           </div>
         ))}
       </div>
     </footer>
-  )
+  );
 }

@@ -1,202 +1,115 @@
-import client from "~/lib/shopify-client";
+import { getDefaultStore } from "jotai";
+import { shopifyRequest } from "~/lib/shopify-client";
+import type { Customer } from "~/lib/types";
+import { deleteCookie, getCookie, KEYS, saveCookie } from "~/lib/utils";
+import { customerAtom } from "~/store/auth.store";
 import {
   createAccessTokenMutation,
-  fetchUserQuery,
+  fetchCustomerQuery,
   logoutCustomerMutation,
-  requestPswdResetMutation,
-  resetPasswordMutation,
   signupMutation,
 } from "../queries/auth.query";
-import type {
-  CustomerAccessToken,
-  CustomerInput,
-  SCustomer,
-  SCustomerCreate,
-  SCustomerReset,
-  SCustomerResetComplete,
-} from "../types/auth.types";
-import { type ShopifyResponse } from "~/lib/types";
-import { handleToken } from "../utils";
-import { getDefaultStore } from "jotai";
-import { customerAtom } from "~/store/auth.store";
-import { deleteCookie, getCookie, KEYS } from "~/lib/utils";
-import { cartAtom } from "~/store/cart.store";
+import type { SCustomerAccessToken, SCustomerUserError } from "../types";
+import { clearCart, linkCartToCustomer } from "./cart";
 
-/**
- * Authenticates a customer with their email and password to generate a Shopify Customer Access Token.
- *
- * @param {Object} input - The customer credentials.
- * @param {string} input.email - The customer's email address.
- * @param {string} input.password - The customer's password.
- * @returns {Promise<ShopifyResponse<CustomerAccessToken>>} The Shopify response containing the access token details or errors.
- */
-async function createCustomerAccessToken(input: {
+export type CustomerInput = {
+  acceptsMarketing: boolean;
   email: string;
+  firstName: string;
+  lastName: string;
   password: string;
-}) {
-  return (await client.request(createAccessTokenMutation, {
-    variables: { input },
-  })) as ShopifyResponse<CustomerAccessToken>;
+};
+
+export class AuthError extends Error {
+  name = "AuthError";
+}
+
+const FRIENDLY_MESSAGES: Record<string, string> = {
+  UNIDENTIFIED_CUSTOMER: "Incorrect email or password.",
+  TAKEN: "An account with this email already exists. Try signing in instead.",
+};
+
+function throwUserErrors(errors: SCustomerUserError[]) {
+  const [first] = errors;
+  if (first) {
+    throw new AuthError((first.code && FRIENDLY_MESSAGES[first.code]) || first.message);
+  }
+}
+
+/** Fetches the customer for a token and stores it. Returns null for an invalid token. */
+export async function fetchCustomer(accessToken: string): Promise<Customer | null> {
+  const data = await shopifyRequest<{ customer: Customer | null }>(fetchCustomerQuery, {
+    customerAccessToken: accessToken,
+  });
+  getDefaultStore().set(customerAtom, data.customer);
+  return data.customer;
 }
 
 /**
- * Registers a new customer with Shopify, automatically generates an access token,
- * saves the token as an HTTP-accessible cookie, and returns the customer data or errors.
- *
- * @param {CustomerInput} input - The customer registration details (e.g., email, password, first name, last name).
- * @returns {Promise<{ errors: any[] | null; data: SCustomer | null }>} An object containing either the created customer data or Shopify user/access token errors.
+ * Logs a customer in: creates an access token, saves it as a cookie, links any
+ * saved cart to the customer, and loads their profile.
  */
-export async function createCustomer(input: CustomerInput) {
-  const { errors, data } = (await client.request(signupMutation, {
-    variables: { input },
-  })) as ShopifyResponse<SCustomerCreate>;
+export async function loginCustomer(input: { email: string; password: string }) {
+  const data = await shopifyRequest<{
+    customerAccessTokenCreate: {
+      customerAccessToken: SCustomerAccessToken | null;
+      customerUserErrors: SCustomerUserError[];
+    };
+  }>(createAccessTokenMutation, { input });
 
-  if (errors) throw errors;
+  const { customerAccessToken, customerUserErrors } = data.customerAccessTokenCreate;
+  throwUserErrors(customerUserErrors);
+  if (!customerAccessToken) throw new AuthError("Incorrect email or password.");
 
-  if (data.customerCreate.customerUserErrors.length > 0) {
-    throw data.customerCreate.customerUserErrors;
-  }
-
-  const accessTokenResult = await createCustomerAccessToken({
-    email: input.email,
-    password: input.password,
+  saveCookie({
+    key: KEYS.CUSTOMER_TOKEN_COOKIE,
+    value: customerAccessToken.accessToken,
+    options: { expires: new Date(customerAccessToken.expiresAt) },
   });
 
-  if (
-    accessTokenResult.errors !== null &&
-    (accessTokenResult.errors?.graphQLErrors?.length || 0) > 0
-  ) {
-    throw new Error(accessTokenResult.errors?.graphQLErrors?.[0].message);
-  }
+  // Linking the cart is a convenience; a failure must not block login.
+  await linkCartToCustomer(customerAccessToken.accessToken).catch(() => null);
 
-  if (accessTokenResult.data.customerAccessTokenCreate.customerUserErrors.length > 0) {
-    throw accessTokenResult.data.customerAccessTokenCreate.customerUserErrors;
-  }
-
-  const tokenResult = handleToken(accessTokenResult);
-  if (tokenResult.errors !== null) {
-    return tokenResult;
-  }
-
-  return await fetchCustomer(tokenResult.data);
+  return fetchCustomer(customerAccessToken.accessToken);
 }
 
-/**
- * Authenticates a customer using their email and password, handles access token creation,
- * saves the token as an HTTP cookie, and fetches the associated customer profile data.
- *
- * @param {Object} input - The customer login credentials.
- * @param {string} input.email - The customer's email address.
- * @param {string} input.password - The customer's password.
- * @returns {Promise<{ errors: any[] | null; data: any | null }>} An object containing the customer profile data or error details.
- */
-export async function loginCustomer(input: {
-  email: string;
-  password: string;
-}) {
-  const accessTokenResult = await createCustomerAccessToken(input);
+/** Creates a customer account, then logs the new customer in. */
+export async function createCustomer(input: CustomerInput) {
+  const data = await shopifyRequest<{
+    customerCreate: { customerUserErrors: SCustomerUserError[] };
+  }>(signupMutation, { input });
 
-  if (
-    accessTokenResult.errors !== null &&
-    (accessTokenResult.errors?.graphQLErrors?.length || 0) > 0
-  ) {
-    throw new Error(accessTokenResult.errors?.graphQLErrors?.[0].message);
-  }
-
-  if (accessTokenResult.data.customerAccessTokenCreate.customerUserErrors.length > 0) {
-    throw accessTokenResult.data.customerAccessTokenCreate.customerUserErrors;
-  }
-
-  const tokenResult = handleToken(accessTokenResult);
-  if (tokenResult.errors !== null) {
-    throw tokenResult.errors;
-  }
-
-  return await fetchCustomer(tokenResult.data);
+  throwUserErrors(data.customerCreate.customerUserErrors);
+  return loginCustomer({ email: input.email, password: input.password });
 }
 
-/**
- * Fetches the customer profile details from Shopify using a valid customer access token.
- *
- * @param {string} accessToken - The valid customer access token.
- * @returns {Promise<{ errors: null; data: any }>} An object containing the customer data retrieved from Shopify.
- */
-export async function fetchCustomer(accessToken: string | null) {
-  if (!accessToken) return { errors: null, data: null };
-
-  const { data, errors } = (await client.request(fetchUserQuery, {
-    variables: { customerAccessToken: accessToken },
-  })) as ShopifyResponse<SCustomer>;
-
-  if (errors) throw errors;
-
-  const store = getDefaultStore();
-  const customerData = data.customer;
-
-  store.set(customerAtom, customerData);
-
-  return { errors: null, data: data.customer };
-}
-
-/**
- * Requests a password reset email for a customer associated with the given email address.
- *
- * @param {string} email - The customer's email address to send the reset link to.
- * @returns {Promise<{ errors: any[] | null; data: null }>} An object containing customer user errors if any occurred, otherwise success (null errors and data).
- * @throws {ShopifyError[]} Throws Shopify request-level errors if the API call fails.
- */
-export async function requestPasswordReset(email: string) {
-  const { data, errors } = (await client.request(requestPswdResetMutation, {
-    variables: { email },
-  })) as ShopifyResponse<SCustomerReset>;
-
-  if (errors) throw errors;
-
-  if (data.customerRecover.customerUserErrors.length > 0) {
-    const error = data.customerRecover.customerUserErrors;
-    return { errors: error, data: null };
-  }
-
-  return { errors: null, data: null };
-}
-
-/**
- * Completes the customer password reset process using the reset URL received via email and a new password.
- *
- * @param {string} resetUrl - The unique reset URL sent to the customer's email.
- * @param {string} password - The new password to set for the customer.
- * @returns {Promise<{ errors: any[] | null; data: null }>} An object containing customer user errors if any occurred, otherwise success (null errors and data).
- * @throws {ShopifyError[]} Throws Shopify request-level errors if the API call fails.
- */
-export async function resetPassword(resetUrl: string, password: string) {
-  const { data, errors } = (await client.request(resetPasswordMutation, {
-    variables: { resetUrl, password },
-  })) as ShopifyResponse<SCustomerResetComplete>;
-
-  if (errors) throw errors;
-
-  if (data.customerResetByUrl.customerUserErrors.length > 0) {
-    const error = data.customerResetByUrl.customerUserErrors;
-    return { errors: error, data: null };
-  }
-
-  return { errors: null, data: null };
-}
-
-export async function logoutCustomer() {
+/** Restores the logged-in customer from the token cookie after a page load. */
+export async function restoreSession() {
   const accessToken = getCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
   if (!accessToken) return null;
-  const { data, errors } = await client.request(logoutCustomerMutation, {
-    variables: { customerAccessToken: accessToken },
-  });
 
-  if (!errors && data?.customerAccessTokenDelete.userErrors.length === 0) {
-    const store = getDefaultStore();
-    store.set(customerAtom, null);
-    store.set(cartAtom, null);
-
-    deleteCookie(KEYS.CART_ID);
-    deleteCookie(KEYS.CHECKOUT_URL);
-    deleteCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
+  try {
+    const customer = await fetchCustomer(accessToken);
+    if (!customer) deleteCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
+    return customer;
+  } catch {
+    // Network trouble: keep the cookie and try again on the next page load.
+    return null;
   }
+}
+
+/** Logs out locally in every case, and revokes the token on Shopify when possible. */
+export async function logoutCustomer() {
+  const accessToken = getCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
+
+  if (accessToken) {
+    await shopifyRequest(logoutCustomerMutation, {
+      customerAccessToken: accessToken,
+    }).catch(() => null);
+  }
+
+  getDefaultStore().set(customerAtom, null);
+  clearCart();
+  deleteCookie(KEYS.CUSTOMER_TOKEN_COOKIE);
+  deleteCookie(KEYS.LEGACY_CHECKOUT_URL);
 }
