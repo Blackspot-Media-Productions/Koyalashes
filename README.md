@@ -74,12 +74,17 @@ Most of the site is driven by the Shopify admin:
   every product a category (Products > product > Category) so it appears under
   the right filter. Friendly names for categories live in
   `CATEGORY_ALIASES` in `src/lib/config.ts`.
-- **Home page "Our favourites".** Products in the `best-sellers` collection,
-  topped up with the newest products. In-stock products come first.
-- **Home page spotlight.** The first in-stock product in the `featured`
-  collection, with its description.
-- **"Which lash are you?" chips.** Every collection that has products, except
-  `featured` and `best-sellers`.
+- **Home page category tabs.** "Explore our collections" has a tab per category.
+  The chosen tab sets all three sections below it:
+  - **Collections:** up to three collections holding that category's products,
+    the ones with most of them first (`featured` and `best-sellers` are left
+    out). A category with no collections shows three of its products instead.
+  - **Our favourites:** that category's best sellers, then its newest products,
+    in-stock products first.
+  - **Spotlight:** an in-stock product from that category in `featured`, else
+    any in-stock product from it.
+
+  A product only counts towards a category once it has that category in Shopify.
 - **Badges.** "Sold out", then "Best seller" (in `best-sellers`), then "New"
   (published in the last 30 days, set by `NEW_PRODUCT_DAYS`).
 - **About, FAQs and Contact pages.** Online Store > Pages, with the handles
